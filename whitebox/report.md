@@ -84,3 +84,27 @@ These stylistic improvements enhance code readability and follow Python best pra
 **Time Taken:** 10 minutes
 
 ---
+
+## Iteration 4: Add Missing Class and Function Docstrings
+
+**Date:** 2026-03-22
+**Files Modified:** 3 files
+**Issues Fixed:** 4 pylint warnings (C0115: missing-class-docstring, C0116: missing-function-docstring)
+
+**Changes:**
+- Added docstrings to classes and functions that were missing documentation
+- Files modified:
+  - `moneypoly/bank.py`:
+    - Added class docstring for `Bank` class
+  - `moneypoly/property.py`:
+    - Added class docstring for `PropertyGroup` class
+  - `main.py`:
+    - Added function docstring for `get_player_names()` function
+    - Added function docstring for `main()` function
+
+**Rationale:**
+Class and function docstrings are essential for code documentation and maintainability. They help developers understand the purpose and behavior of classes and functions without needing to read the implementation. This follows PEP 257 documentation standards and improves overall code quality.
+
+**Time Taken:** 7 minutes
+
+---

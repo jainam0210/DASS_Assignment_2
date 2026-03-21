@@ -62,6 +62,8 @@ class Property:
 
 
 class PropertyGroup:
+    """Represents a color group of properties on the board."""
+
     def __init__(self, name, color):
         self.name = name
         self.color = color
