@@ -1,5 +1,4 @@
 """Module for managing the bank's funds, loans, and financial operations."""
-import math
 from moneypoly.config import BANK_STARTING_FUNDS
 
 

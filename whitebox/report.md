@@ -34,3 +34,25 @@ Module docstrings improve code documentation and satisfy PEP 257 conventions. Th
 **Time Taken:** 12 minutes
 
 ---
+
+## Iteration 2: Remove Unused Imports and Variables
+
+**Date:** 2026-03-22
+**Files Modified:** 4 files
+**Issues Fixed:** 5 pylint warnings (W0611: unused-import, W0612: unused-variable)
+
+**Changes:**
+- Removed unused imports that were cluttering the codebase
+- Removed unused variable `old_position` in player.py
+- Files modified:
+  - `moneypoly/bank.py` - Removed unused `import math`
+  - `moneypoly/dice.py` - Removed unused `BOARD_SIZE` import
+  - `moneypoly/game.py` - Removed unused `import os` and `GO_TO_JAIL_POSITION` import
+  - `moneypoly/player.py` - Removed unused `import sys` and unused variable `old_position`
+
+**Rationale:**
+Unused imports and variables reduce code clarity and can mislead developers about dependencies. Removing them makes the code cleaner, reduces potential confusion, and improves maintainability. These changes do not affect functionality but improve code hygiene.
+
+**Time Taken:** 8 minutes
+
+---
