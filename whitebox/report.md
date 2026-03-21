@@ -56,3 +56,31 @@ Unused imports and variables reduce code clarity and can mislead developers abou
 **Time Taken:** 8 minutes
 
 ---
+
+## Iteration 3: Fix Code Style and Formatting Issues
+
+**Date:** 2026-03-22
+**Files Modified:** 3 files
+**Issues Fixed:** 7 pylint warnings (C0325, C0304, C0121, W1309, R1723, R1705)
+
+**Changes:**
+- Fixed various code style and formatting issues across the codebase
+- Files modified:
+  - `moneypoly/game.py`:
+    - Removed unnecessary parentheses after `not` keyword (2 instances)
+    - Changed f-string without interpolation to regular string
+    - Changed `elif` to `if` after `break` statement
+    - Added missing final newline at end of file
+  - `moneypoly/property.py`:
+    - Removed unnecessary `else` after `return` statement
+  - `moneypoly/board.py`:
+    - Fixed singleton comparison from `== True` to truthiness check
+  - `moneypoly/player.py`:
+    - Added missing final newline at end of file
+
+**Rationale:**
+These stylistic improvements enhance code readability and follow Python best practices. Removing unnecessary parentheses and else clauses makes the code cleaner. Using truthiness checks instead of explicit boolean comparisons is more Pythonic. Adding final newlines ensures POSIX compliance.
+
+**Time Taken:** 10 minutes
+
+---
