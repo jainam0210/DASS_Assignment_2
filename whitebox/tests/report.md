@@ -132,3 +132,27 @@ Added a guard clause `if amount <= 0: return` to ensure negative (and zero) amou
 **Time Taken:** 16 minutes
 
 ---
+
+## Error 5: Bank.give_loan() Does Not Reduce Bank Funds (Lines 42-51 in bank.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/bank.py`
+**Lines Modified:** 49
+
+### Test Cases Added:
+35. `test_bank_give_loan_reduces_bank_funds()` - **[FAILING TEST]** Added to verify `give_loan()` reduces the bank's funds as specified by the method docstring.
+
+### Error Discovery:
+`test_bank_give_loan_reduces_bank_funds()` failed because after issuing a loan, `bank.get_balance()` remained unchanged, even though the loan amount was credited to the player.
+
+### Root Cause:
+In `bank.py`, `give_loan()` credited the player and recorded the loan, but never subtracted the loan amount from `self._funds`.
+
+### Fix Applied:
+Added `self._funds -= amount` inside `give_loan()` for valid (positive) loan amounts.
+
+**Impact:** The bank could issue unlimited loans without decreasing reserves, breaking financial invariants and inflating the in-game economy.
+
+**Time Taken:** 14 minutes
+
+---

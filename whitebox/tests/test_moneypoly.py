@@ -383,6 +383,17 @@ def test_bank_give_loan_tracks_loans_and_credits_player():
     assert bank.total_loans_issued() == 120
 
 
+def test_bank_give_loan_reduces_bank_funds():
+    """Regression: give_loan() should reduce bank funds (per docstring)."""
+    bank = Bank()
+    player = Player("Alice", balance=100)
+
+    before = bank.get_balance()
+    bank.give_loan(player, 500)
+
+    assert bank.get_balance() == before - 500
+
+
 def test_bank_give_loan_non_positive_does_nothing():
     """Test that give_loan() ignores non-positive loan amounts."""
     bank = Bank()
