@@ -208,11 +208,20 @@ Roll Number: 2024101057
 
 ## Iteration 11 (Loyalty)
 - Test file: blackbox/tests/test_iteration_11_loyalty_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_11_loyalty_api.py
+- Result summary: 1 failed, 4 passed
 
 ### Observed bugs
-- Not executed yet.
+- Iteration: 11
+  Test file: blackbox/tests/test_iteration_11_loyalty_api.py
+  Endpoint tested: POST /api/v1/loyalty/redeem
+  Request payload:
+    - URL: http://localhost:8080/api/v1/loyalty/redeem
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"amount": 1}
+  Expected result: HTTP 200 when user has >= 1 loyalty point; points decrease by exactly 1
+  Actual result observed: HTTP 400 with error {"error":"Points must be >= 1"} even when user has points (example observed during validation: user points 448)
+  Notes: Misleading validation error; redeem appears broken even for valid amount and sufficient points.
 
 ---
 

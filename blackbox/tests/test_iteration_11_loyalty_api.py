@@ -137,7 +137,10 @@ def test_loyalty_redeem_valid_decreases_points_exactly_when_points_available():
     response = _redeem(user_id, 1)
 
     if response.status_code != 200:
-        pytest.skip("Redeem failed due to unknown constraints; validate during execution phase")
+        pytest.fail(
+            f"Expected redeem success (200) when points >= 1, got {response.status_code}. "
+            f"Body: {response.text}"
+        )
 
     after = _get_points(user_id)
     assert after == before - 1
