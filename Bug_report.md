@@ -123,11 +123,31 @@ Roll Number: 2024101057
 
 ## Iteration 7 (Cart)
 - Test file: blackbox/tests/test_iteration_7_cart_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_7_cart_api.py
+- Result summary: 2 failed, 14 passed, 1 skipped
 
 ### Observed bugs
-- Not executed yet.
+- Iteration: 7
+  Test file: blackbox/tests/test_iteration_7_cart_api.py
+  Endpoint tested: POST /api/v1/cart/add
+  Request payload:
+    - URL: http://localhost:8080/api/v1/cart/add
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"product_id": "<valid_in_stock_product>", "quantity": 0} (also observed for -1)
+  Expected result: HTTP 400 for quantity <= 0
+  Actual result observed: HTTP 200 (invalid quantity accepted)
+  Notes: Allows adding items to cart with non-positive quantity.
+
+- Iteration: 7
+  Test file: blackbox/tests/test_iteration_7_cart_api.py
+  Endpoint tested: GET /api/v1/cart
+  Request payload:
+    - URL: http://localhost:8080/api/v1/cart
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: None
+  Expected result: If cart exposes item `subtotal` fields and a cart-level `total`, then total should equal the sum of item subtotals.
+  Actual result observed: Total mismatch (example observed by test run: reported total 0.0 vs computed subtotal sum 120.0).
+  Notes: Inconsistent cart totals; could lead to incorrect checkout amounts.
 
 ---
 
