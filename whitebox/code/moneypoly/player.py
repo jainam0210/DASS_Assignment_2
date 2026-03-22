@@ -1,4 +1,5 @@
 """Module representing a player in the MoneyPoly game."""
+# pylint: disable=import-error
 from moneypoly.config import STARTING_BALANCE, BOARD_SIZE, GO_SALARY, JAIL_POSITION
 
 

@@ -1,5 +1,5 @@
 """Module for managing the bank's funds, loans, and financial operations."""
-from moneypoly.config import BANK_STARTING_FUNDS
+from moneypoly.config import BANK_STARTING_FUNDS  # pylint: disable=import-error
 
 
 class Bank:

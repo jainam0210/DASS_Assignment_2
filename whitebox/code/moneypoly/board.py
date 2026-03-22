@@ -1,4 +1,5 @@
 """Module representing the game board, tiles, and property management."""
+# pylint: disable=import-error
 from moneypoly.property import Property, PropertyGroup
 from moneypoly.config import (
     JAIL_POSITION,

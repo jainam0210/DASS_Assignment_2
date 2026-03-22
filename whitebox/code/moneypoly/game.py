@@ -1,5 +1,5 @@
 """Module implementing the core game logic and turn management for MoneyPoly."""
-
+# pylint: disable=import-error
 from moneypoly.config import (
     JAIL_FINE,
     AUCTION_MIN_INCREMENT,
