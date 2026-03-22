@@ -1,0 +1,191 @@
+# QuickCart Blackbox Bug Report
+
+Roll Number: 2024101057
+
+## How this file is used
+- We will run one testcase file per iteration (14 files total).
+- After each run, we document only the bugs observed for that iteration.
+- Then we stop so you can commit (1 commit per iteration).
+
+## Bug template (use for each observed issue)
+- Iteration: <n>
+- Test file: blackbox/tests/<file>.py
+- Endpoint tested: <METHOD> <PATH>
+- Request payload:
+  - URL: http://localhost:8080<PATH>
+  - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<if applicable>"}
+  - Body: <JSON or None>
+- Expected result: <what spec says>
+- Actual result observed: <what we saw>
+- Notes: <any extra context>
+
+---
+
+## Iteration 1 (Admin Users/Carts)
+- Test file: blackbox/tests/test_iteration_1_admin_users_carts.py
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_1_admin_users_carts.py
+- Result summary: 11 passed
+
+### Observed bugs
+- None (all tests passed).
+
+---
+
+## Iteration 2 (Admin Orders/Products)
+- Test file: blackbox/tests/test_iteration_2_admin_orders_products.py
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_2_admin_orders_products.py
+- Result summary: 9 passed
+
+### Observed bugs
+- None (all tests passed).
+
+---
+
+## Iteration 3 (Admin Coupons/Tickets/Addresses)
+- Test file: blackbox/tests/test_iteration_3_admin_coupons_tickets_addresses.py
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_3_admin_coupons_tickets_addresses.py
+- Result summary: 11 passed
+
+### Observed bugs
+- None (all tests passed).
+
+---
+
+## Iteration 4 (Profile)
+- Test file: blackbox/tests/test_iteration_4_profile_api.py
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_4_profile_api.py
+- Result summary: 13 passed
+
+### Observed bugs
+- None (all tests passed).
+
+---
+
+## Iteration 5 (Addresses)
+- Test file: blackbox/tests/test_iteration_5_addresses_api.py
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_5_addresses_api.py
+- Result summary: 5 failed, 15 passed
+
+### Observed bugs
+- Iteration: 5
+  Test file: blackbox/tests/test_iteration_5_addresses_api.py
+  Endpoint tested: POST /api/v1/addresses
+  Request payload:
+    - URL: http://localhost:8080/api/v1/addresses
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"label": "HOME", "street": "12345", "city": "Hyderabad", "pincode": "abcdef", "is_default": false}
+  Expected result: HTTP 400 (pincode must be exactly 6 digits)
+  Actual result observed: HTTP 200 (invalid non-digit pincode accepted)
+  Notes: Spec says pincode must be exactly 6 digits; server accepted non-numeric pincode.
+
+- Iteration: 5
+  Test file: blackbox/tests/test_iteration_5_addresses_api.py
+  Endpoint tested: PUT /api/v1/addresses/{address_id}
+  Request payload:
+    - URL: http://localhost:8080/api/v1/addresses/{address_id}
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"street": "Updated Street ...", "is_default": false}
+  Expected result: HTTP 200 and response payload shows updated street (no stale data)
+  Actual result observed: HTTP 200 but response payload street remained old value (stale response)
+  Notes: Violates doc statement: "When an address is updated, the response must show the new updated data, not the old data."
+
+- Iteration: 5
+  Test file: blackbox/tests/test_iteration_5_addresses_api.py
+  Endpoint tested: PUT /api/v1/addresses/{address_id}
+  Request payload:
+    - URL: http://localhost:8080/api/v1/addresses/{address_id}
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"label": "OFFICE", "street": "New Street 12345", "is_default": false} (similar behavior seen for city/pincode)
+  Expected result: HTTP 400 (label/city/pincode must be immutable; only street and is_default can change)
+  Actual result observed: HTTP 200 (immutable field changes accepted)
+  Notes: Observed acceptance for attempts to change label, city, and pincode via PUT.
+
+---
+
+## Iteration 6 (Products)
+- Test file: blackbox/tests/test_iteration_6_products_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
+
+---
+
+## Iteration 7 (Cart)
+- Test file: blackbox/tests/test_iteration_7_cart_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
+
+---
+
+## Iteration 8 (Coupons apply/remove)
+- Test file: blackbox/tests/test_iteration_8_coupons_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
+
+---
+
+## Iteration 9 (Checkout)
+- Test file: blackbox/tests/test_iteration_9_checkout_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
+
+---
+
+## Iteration 10 (Wallet)
+- Test file: blackbox/tests/test_iteration_10_wallet_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
+
+---
+
+## Iteration 11 (Loyalty)
+- Test file: blackbox/tests/test_iteration_11_loyalty_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
+
+---
+
+## Iteration 12 (Orders)
+- Test file: blackbox/tests/test_iteration_12_orders_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
+
+---
+
+## Iteration 13 (Reviews)
+- Test file: blackbox/tests/test_iteration_13_reviews_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
+
+---
+
+## Iteration 14 (Support Tickets)
+- Test file: blackbox/tests/test_iteration_14_support_tickets_api.py
+- Run command: (to be filled)
+- Result summary: (to be filled)
+
+### Observed bugs
+- Not executed yet.
