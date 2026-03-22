@@ -207,3 +207,27 @@ Replaced `min(...)` with `max(...)` so the winner is correctly determined by max
 **Time Taken:** 13 minutes
 
 ---
+
+## Error 8: Bankruptcy Cleanup Does Not Reset Property Houses (Lines 343-356 in game.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/game.py`
+**Lines Modified:** 349-352
+
+### Test Cases Added:
+41. `test_game_check_bankruptcy_resets_property_houses()` - **[FAILING TEST]** Added to validate that when a player is eliminated, released properties are fully reset (owner cleared, mortgage cleared, and houses set back to 0).
+
+### Error Discovery:
+`test_game_check_bankruptcy_resets_property_houses()` failed because after `_check_bankruptcy()` ran, `prop.owner` and `prop.is_mortgaged` were reset, but `prop.houses` remained non-zero.
+
+### Root Cause:
+In `game.py`, `_check_bankruptcy()` releases properties by clearing `owner` and `is_mortgaged` only, but does not clear `houses`, leaving stale build-state on unowned properties.
+
+### Fix Applied:
+Added `prop.houses = 0` during bankruptcy cleanup to fully reset property state.
+
+**Impact:** Properties returned to the bank could incorrectly retain houses, affecting rent calculations and future purchases.
+
+**Time Taken:** 14 minutes
+
+---

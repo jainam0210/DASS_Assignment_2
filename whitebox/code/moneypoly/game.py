@@ -349,6 +349,7 @@ class Game:  # pylint: disable=too-many-instance-attributes
             for prop in list(player.properties):
                 prop.owner = None
                 prop.is_mortgaged = False
+                prop.houses = 0
             player.properties.clear()
             if player in self.players:
                 self.players.remove(player)

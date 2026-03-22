@@ -456,3 +456,21 @@ def test_game_find_winner_returns_highest_net_worth_player():
     high.properties = [Property("Expensive", 2, 500, 20)]
 
     assert game.find_winner() == high
+
+
+def test_game_check_bankruptcy_resets_property_houses():
+    """Regression: eliminated players' properties should be fully reset (houses cleared)."""
+    game = Game(["Alice", "Bob"])
+    player = game.players[0]
+    prop = Property("Test", 1, 100, 10)
+    prop.owner = player
+    prop.is_mortgaged = True
+    prop.houses = 3
+    player.add_property(prop)
+
+    player.balance = 0
+    game._check_bankruptcy(player)
+
+    assert prop.owner is None
+    assert prop.is_mortgaged is False
+    assert prop.houses == 0
