@@ -24,7 +24,7 @@ Roll Number: 2024101057
 ## Iteration 1 (Admin Users/Carts)
 - Test file: blackbox/tests/test_iteration_1_admin_users_carts.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_1_admin_users_carts.py
-- Result summary: 11 passed
+- Result summary: 23 passed
 
 ### Observed bugs
 - None (all tests passed).
@@ -34,7 +34,7 @@ Roll Number: 2024101057
 ## Iteration 2 (Admin Orders/Products)
 - Test file: blackbox/tests/test_iteration_2_admin_orders_products.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_2_admin_orders_products.py
-- Result summary: 9 passed
+- Result summary: 20 passed
 
 ### Observed bugs
 - None (all tests passed).
@@ -44,20 +44,38 @@ Roll Number: 2024101057
 ## Iteration 3 (Admin Coupons/Tickets/Addresses)
 - Test file: blackbox/tests/test_iteration_3_admin_coupons_tickets_addresses.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_3_admin_coupons_tickets_addresses.py
-- Result summary: 11 passed
+- Result summary: 1 failed, 21 passed
 
 ### Observed bugs
-- None (all tests passed).
+- Iteration: 3
+  Test file: blackbox/tests/test_iteration_3_admin_coupons_tickets_addresses.py
+  Endpoint tested: GET /api/v1/admin/addresses
+  Request payload:
+    - URL: http://localhost:8080/api/v1/admin/addresses
+    - Headers: {"X-Roll-Number": "2024101057"}
+    - Body: None
+  Expected result: Every returned address should have pincode exactly 6 digits (spec requirement for addresses).
+  Actual result observed: HTTP 200 but at least one returned address had a non-digit pincode value (example observed: "abcdef").
+  Notes: This likely indicates missing validation at address creation time (see Iteration 5 POST /api/v1/addresses accepting non-digit pincodes), resulting in invalid data persisted and visible via admin listing.
 
 ---
 
 ## Iteration 4 (Profile)
 - Test file: blackbox/tests/test_iteration_4_profile_api.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_4_profile_api.py
-- Result summary: 13 passed
+- Result summary: 1 failed, 22 passed
 
 ### Observed bugs
-- None (all tests passed).
+- Iteration: 4
+  Test file: blackbox/tests/test_iteration_4_profile_api.py
+  Endpoint tested: PUT /api/v1/profile
+  Request payload:
+    - URL: http://localhost:8080/api/v1/profile
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"name": "Valid Name", "phone": "12345abcde"}
+  Expected result: HTTP 400 (phone number must be exactly 10 digits)
+  Actual result observed: HTTP 200 (non-digit phone accepted)
+  Notes: Spec says "The phone number must be exactly 10 digits"; server appears to validate length but not digit-only.
 
 ---
 

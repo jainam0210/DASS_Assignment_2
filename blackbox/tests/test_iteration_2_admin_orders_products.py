@@ -29,6 +29,26 @@ def _extract_products_list(payload):
     return []
 
 
+def _extract_id(obj, keys):
+    if not isinstance(obj, dict):
+        return None
+    for key in keys:
+        value = obj.get(key)
+        if isinstance(value, int):
+            return value
+    return None
+
+
+def _extract_numeric(obj, keys):
+    if not isinstance(obj, dict):
+        return None
+    for key in keys:
+        value = obj.get(key)
+        if isinstance(value, (int, float)):
+            return float(value)
+    return None
+
+
 def test_admin_orders_valid_request_returns_200_and_collection():
     response = requests.get(f"{BASE_URL}/api/v1/admin/orders", headers=_admin_headers(), timeout=10)
 
@@ -179,3 +199,80 @@ def test_admin_products_invalid_path_parameter_type_returns_404():
     )
 
     assert response.status_code == 404
+
+
+def test_admin_products_ids_positive_and_unique_when_present():
+    response = requests.get(f"{BASE_URL}/api/v1/admin/products", headers=_admin_headers(), timeout=10)
+    assert response.status_code == 200
+
+    products = _extract_products_list(response.json())
+    if not products:
+        return
+
+    ids = [pid for pid in (_extract_id(p, keys=("product_id", "id", "productId")) for p in products) if isinstance(pid, int)]
+    if not ids:
+        return
+
+    assert all(pid > 0 for pid in ids)
+    assert len(ids) == len(set(ids))
+
+
+def test_admin_products_price_positive_and_stock_non_negative_when_present():
+    response = requests.get(f"{BASE_URL}/api/v1/admin/products", headers=_admin_headers(), timeout=10)
+    assert response.status_code == 200
+
+    products = _extract_products_list(response.json())
+    if not products:
+        return
+
+    checked = 0
+    for prod in products[:50]:
+        price = _extract_numeric(prod, keys=("price", "unit_price", "unitPrice"))
+        stock = _extract_id(prod, keys=("stock", "quantity", "available_stock", "available"))
+
+        if price is not None:
+            assert price > 0
+            checked += 1
+        if isinstance(stock, int):
+            assert stock >= 0
+            checked += 1
+
+    if checked == 0:
+        return
+
+
+def test_admin_orders_ids_positive_and_unique_when_present():
+    response = requests.get(f"{BASE_URL}/api/v1/admin/orders", headers=_admin_headers(), timeout=10)
+    assert response.status_code == 200
+
+    orders = _extract_orders_list(response.json())
+    if not orders:
+        return
+
+    ids = [oid for oid in (_extract_id(o, keys=("order_id", "id", "orderId")) for o in orders) if isinstance(oid, int)]
+    if not ids:
+        return
+
+    assert all(oid > 0 for oid in ids)
+    assert len(ids) == len(set(ids))
+
+
+def test_admin_orders_totals_consistent_when_fields_present():
+    response = requests.get(f"{BASE_URL}/api/v1/admin/orders", headers=_admin_headers(), timeout=10)
+    assert response.status_code == 200
+    orders = _extract_orders_list(response.json())
+    if not orders:
+        return
+
+    any_checked = False
+    for order in orders[:25]:
+        subtotal = _extract_numeric(order, keys=("subtotal", "sub_total", "subTotal"))
+        gst = _extract_numeric(order, keys=("gst", "gst_amount", "tax"))
+        total = _extract_numeric(order, keys=("total", "total_amount", "grand_total", "grandTotal"))
+        if subtotal is None or gst is None or total is None:
+            continue
+        any_checked = True
+        assert abs((subtotal + gst) - total) < 1e-6
+
+    if not any_checked:
+        return

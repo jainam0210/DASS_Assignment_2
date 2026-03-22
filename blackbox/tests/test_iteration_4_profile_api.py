@@ -263,3 +263,61 @@ def test_profile_put_boundary_values_invalid_returns_400(payload):
     )
 
     assert response.status_code == 400
+
+
+def test_profile_put_missing_json_body_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.put(
+        f"{BASE_URL}/api/v1/profile",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_profile_put_persists_name_change_when_name_field_present():
+    user_id = _get_existing_user_id()
+
+    current = requests.get(f"{BASE_URL}/api/v1/profile", headers=_user_headers(user_id), timeout=10)
+    assert current.status_code == 200
+    current_payload = current.json()
+    if not isinstance(current_payload, dict):
+        pytest.skip("Profile payload is not a dict")
+    if "name" not in current_payload:
+        pytest.skip("Profile payload does not expose name field")
+
+    _, phone = _extract_profile_fields(current_payload)
+    new_name = "Persist Test"
+
+    put_resp = requests.put(
+        f"{BASE_URL}/api/v1/profile",
+        headers=_user_headers(user_id),
+        json={"name": new_name, "phone": phone},
+        timeout=10,
+    )
+    assert put_resp.status_code == 200
+
+    after = requests.get(f"{BASE_URL}/api/v1/profile", headers=_user_headers(user_id), timeout=10)
+    assert after.status_code == 200
+    after_payload = after.json()
+    if isinstance(after_payload, dict) and "name" in after_payload:
+        assert after_payload["name"] == new_name
+
+
+def test_profile_put_leading_zero_phone_accepted_when_possible():
+    user_id = _get_existing_user_id()
+
+    current = requests.get(f"{BASE_URL}/api/v1/profile", headers=_user_headers(user_id), timeout=10)
+    assert current.status_code == 200
+    name, _ = _extract_profile_fields(current.json())
+
+    response = requests.put(
+        f"{BASE_URL}/api/v1/profile",
+        headers=_user_headers(user_id),
+        json={"name": name, "phone": "0123456789"},
+        timeout=10,
+    )
+
+    assert response.status_code == 200
