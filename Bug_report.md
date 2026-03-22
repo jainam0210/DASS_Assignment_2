@@ -170,11 +170,20 @@ Roll Number: 2024101057
 
 ## Iteration 9 (Checkout)
 - Test file: blackbox/tests/test_iteration_9_checkout_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_9_checkout_api.py
+- Result summary: 1 failed, 5 passed
 
 ### Observed bugs
-- Not executed yet.
+- Iteration: 9
+  Test file: blackbox/tests/test_iteration_9_checkout_api.py
+  Endpoint tested: POST /api/v1/checkout
+  Request payload:
+    - URL: http://localhost:8080/api/v1/checkout
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"payment_method": "COD"}
+  Expected result: HTTP 400 when order total > 5000 (COD not allowed above 5000)
+  Actual result observed: HTTP 200 even when cart was constructed to exceed 5000
+  Notes: Violates spec constraint: "COD is not allowed if the order total is more than 5000".
 
 ---
 
