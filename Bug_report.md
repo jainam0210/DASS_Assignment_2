@@ -250,11 +250,52 @@ Roll Number: 2024101057
 
 ## Iteration 13 (Reviews)
 - Test file: blackbox/tests/test_iteration_13_reviews_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_13_reviews_api.py
+- Result summary: 4 failed, 13 passed
+
+### Notes
+- Added additional review validation testcases (missing body, rating=null, more out-of-range ratings, header validation, boundary-valid inputs, and stricter average rating validation).
+
+### Failing tests (4)
+- test_reviews_post_rating_out_of_range_rejected
+- test_reviews_post_rating_more_out_of_range_values_rejected
+- test_reviews_post_missing_fields_rejected
+- test_reviews_post_null_rating_rejected
+
 
 ### Observed bugs
-- Not executed yet.
+- Iteration: 13
+  Test file: blackbox/tests/test_iteration_13_reviews_api.py
+  Endpoint tested: POST /api/v1/products/{product_id}/reviews
+  Request payload:
+    - URL: http://localhost:8080/api/v1/products/{product_id}/reviews
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"rating": 0, "comment": "ok"} (also observed for rating 6, -1, 999)
+  Expected result: HTTP 400 for rating outside [1, 5]
+  Actual result observed: HTTP 200 (out-of-range ratings accepted)
+  Notes: Violates spec: "A review rating must be between 1 and 5.".
+
+- Iteration: 13
+  Test file: blackbox/tests/test_iteration_13_reviews_api.py
+  Endpoint tested: POST /api/v1/products/{product_id}/reviews
+  Request payload:
+    - URL: http://localhost:8080/api/v1/products/{product_id}/reviews
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"comment": "ok"} (rating omitted)
+  Expected result: HTTP 400 when required field `rating` is missing
+  Actual result observed: HTTP 200 (review accepted without rating)
+  Notes: Missing `comment` is correctly rejected with HTTP 400, but missing `rating` is accepted (bug). Rating must be between 1 and 5, implying rating is required.
+
+- Iteration: 13
+  Test file: blackbox/tests/test_iteration_13_reviews_api.py
+  Endpoint tested: POST /api/v1/products/{product_id}/reviews
+  Request payload:
+    - URL: http://localhost:8080/api/v1/products/{product_id}/reviews
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"rating": null, "comment": "ok"}
+  Expected result: HTTP 400 when `rating` is null / not a valid integer in [1, 5]
+  Actual result observed: HTTP 200 (review accepted with null rating)
+  Notes: Violates spec: "A review rating must be between 1 and 5.".
 
 ---
 
