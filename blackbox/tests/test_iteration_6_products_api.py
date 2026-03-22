@@ -91,6 +91,16 @@ def _is_active(product_obj):
     return None
 
 
+def _extract_category(product_obj):
+    if not isinstance(product_obj, dict):
+        return None
+    for key in ("category", "product_category", "productCategory"):
+        value = product_obj.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
 def test_products_list_valid_returns_200_and_collection():
     user_id = _get_existing_user_id()
 
@@ -201,6 +211,184 @@ def test_product_by_id_non_existent_returns_404():
 
     response = requests.get(
         f"{BASE_URL}/api/v1/products/2147483647",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 404
+
+
+def test_product_by_id_missing_user_header_returns_400():
+    user_id = _get_existing_user_id()
+    product_id = _extract_product_id({"id": 1})
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/products/{product_id}",
+        headers=_admin_headers(),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_product_by_id_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+
+    list_response = requests.get(f"{BASE_URL}/api/v1/products", headers=_user_headers(user_id), timeout=10)
+    assert list_response.status_code == 200
+    products = _extract_list(list_response.json(), keys=("products",))
+    if not products:
+        pytest.skip("No products available")
+    product_id = _extract_product_id(products[0])
+    if product_id is None:
+        pytest.skip("Could not infer product_id")
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/products/{product_id}",
+        headers={"X-User-ID": str(user_id)},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
+def test_product_by_id_roll_header_wrong_type_returns_400():
+    user_id = _get_existing_user_id()
+
+    list_response = requests.get(f"{BASE_URL}/api/v1/products", headers=_user_headers(user_id), timeout=10)
+    assert list_response.status_code == 200
+    products = _extract_list(list_response.json(), keys=("products",))
+    if not products:
+        pytest.skip("No products available")
+    product_id = _extract_product_id(products[0])
+    if product_id is None:
+        pytest.skip("Could not infer product_id")
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/products/{product_id}",
+        headers={"X-Roll-Number": "bad", "X-User-ID": str(user_id)},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("product_id", [0, -1])
+def test_product_by_id_non_positive_id_rejected(product_id):
+    user_id = _get_existing_user_id()
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/products/{product_id}",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    # Spec only guarantees 404 for non-existent products; non-positive ids can be treated as non-existent.
+    assert response.status_code in (400, 404)
+
+
+def test_products_list_sort_by_price_asc_is_non_decreasing_when_prices_present():
+    user_id = _get_existing_user_id()
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/products",
+        headers=_user_headers(user_id),
+        params={"sort": "price_asc"},
+        timeout=10,
+    )
+    assert response.status_code == 200
+
+    products = _extract_list(response.json(), keys=("products",))
+    if not products:
+        pytest.skip("No products returned")
+
+    prices = []
+    for p in products:
+        price = _extract_price(p)
+        if price is not None:
+            prices.append(price)
+        if len(prices) >= 10:
+            break
+
+    if len(prices) < 3:
+        pytest.skip("Insufficient numeric prices to validate sorting")
+
+    assert prices == sorted(prices)
+
+
+def test_products_list_filter_by_category_returns_only_that_category_when_category_present():
+    user_id = _get_existing_user_id()
+
+    base = requests.get(f"{BASE_URL}/api/v1/products", headers=_user_headers(user_id), timeout=10)
+    assert base.status_code == 200
+    products = _extract_list(base.json(), keys=("products",))
+    if not products:
+        pytest.skip("No products returned")
+
+    category = None
+    for p in products:
+        category = _extract_category(p)
+        if category is not None:
+            break
+
+    if category is None:
+        pytest.skip("No category field found in product objects")
+
+    filtered = requests.get(
+        f"{BASE_URL}/api/v1/products",
+        headers=_user_headers(user_id),
+        params={"category": category},
+        timeout=10,
+    )
+    assert filtered.status_code == 200
+    filtered_products = _extract_list(filtered.json(), keys=("products",))
+    if not filtered_products:
+        pytest.skip("Category filter returned no products; cannot validate")
+
+    for p in filtered_products[:20]:
+        cat = _extract_category(p)
+        if cat is not None:
+            assert cat == category
+
+
+def test_products_list_search_by_name_does_not_error():
+    user_id = _get_existing_user_id()
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/products",
+        headers=_user_headers(user_id),
+        params={"search": "a"},
+        timeout=10,
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), (list, dict))
+
+
+def test_inactive_product_is_not_accessible_via_user_detail_endpoint_when_inactive_flag_available():
+    user_id = _get_existing_user_id()
+
+    admin_list = requests.get(f"{BASE_URL}/api/v1/admin/products", headers=_admin_headers(), timeout=10)
+    assert admin_list.status_code == 200
+    admin_products = _extract_list(admin_list.json(), keys=("products",))
+    if not admin_products:
+        pytest.skip("No products in admin list")
+
+    inactive_id = None
+    for prod in admin_products:
+        active = _is_active(prod)
+        pid = _extract_product_id(prod)
+        if pid is None:
+            continue
+        if active is False:
+            inactive_id = pid
+            break
+
+    if inactive_id is None:
+        pytest.skip("No inactive product found in admin payload")
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/products/{inactive_id}",
         headers=_user_headers(user_id),
         timeout=10,
     )

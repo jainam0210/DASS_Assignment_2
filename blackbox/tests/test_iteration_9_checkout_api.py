@@ -143,6 +143,38 @@ def _select_product_for_cart(min_total=None):
     pytest.skip("No suitable product found")
 
 
+def _extract_payment_status(payload):
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get("payment_status") or payload.get("paymentStatus")
+    if isinstance(value, str) and value.strip():
+        return value.strip().upper()
+    return None
+
+
+def _select_product_for_cart_with_max_total(max_total):
+    resp = requests.get(f"{BASE_URL}/api/v1/admin/products", headers=_admin_headers(), timeout=10)
+    assert resp.status_code == 200
+    products = _extract_list(resp.json(), keys=("products",))
+    if not products:
+        pytest.skip("No products in admin payload")
+
+    for prod in products:
+        if not _is_active(prod):
+            continue
+        pid = _extract_product_id(prod)
+        stock = _extract_stock(prod)
+        price = _extract_price(prod)
+        if pid is None or price is None:
+            continue
+        if isinstance(stock, int) and stock < 1:
+            continue
+        if price <= max_total:
+            return pid, 1
+
+    pytest.skip("Could not find a product with price <= max_total")
+
+
 def _checkout(user_id, payment_method):
     return requests.post(
         f"{BASE_URL}/api/v1/checkout",
@@ -184,6 +216,32 @@ def test_checkout_invalid_payment_method_rejected():
     assert response.status_code == 400
 
 
+def test_checkout_missing_payment_method_rejected():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/checkout",
+        headers=_user_headers(user_id),
+        json={},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_checkout_payment_method_wrong_type_rejected():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/checkout",
+        headers=_user_headers(user_id),
+        json={"payment_method": 123},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
 def test_checkout_empty_cart_rejected():
     user_id = _get_existing_user_id()
 
@@ -211,6 +269,57 @@ def test_checkout_card_non_empty_cart_succeeds_and_paid_status_when_available():
         status = payload.get("payment_status") or payload.get("paymentStatus")
         if isinstance(status, str):
             assert status.upper() == "PAID"
+
+
+def test_checkout_cod_non_empty_cart_below_threshold_succeeds_and_pending_status_when_possible():
+    user_id = _get_existing_user_id()
+
+    _cart_clear(user_id)
+    pid, qty = _select_product_for_cart_with_max_total(max_total=5000)
+    added = _cart_add(user_id, pid, qty)
+    assert added.status_code in (200, 201)
+
+    response = _checkout(user_id, "COD")
+    if response.status_code != 200:
+        pytest.skip("COD checkout failed due to unknown constraints; validate during execution phase")
+
+    status = _extract_payment_status(response.json())
+    if status is not None:
+        assert status == "PENDING"
+
+
+def test_checkout_wallet_non_empty_cart_sets_pending_status_when_checkout_succeeds():
+    user_id = _get_existing_user_id()
+
+    _cart_clear(user_id)
+    pid, qty = _select_product_for_cart()
+    added = _cart_add(user_id, pid, qty)
+    assert added.status_code in (200, 201)
+
+    response = _checkout(user_id, "WALLET")
+    if response.status_code != 200:
+        pytest.skip("Wallet checkout failed (possibly insufficient balance); validate during execution phase")
+
+    status = _extract_payment_status(response.json())
+    if status is not None:
+        assert status == "PENDING"
+
+
+def test_checkout_success_clears_cart_empty_cart_rejected_afterwards_when_possible():
+    user_id = _get_existing_user_id()
+
+    _cart_clear(user_id)
+    pid, qty = _select_product_for_cart()
+    added = _cart_add(user_id, pid, qty)
+    assert added.status_code in (200, 201)
+
+    response = _checkout(user_id, "CARD")
+    if response.status_code != 200:
+        pytest.skip("Checkout failed due to unknown constraints; validate during execution phase")
+
+    # After successful checkout, cart should be empty, and a second checkout should be rejected.
+    response2 = _checkout(user_id, "CARD")
+    assert response2.status_code == 400
 
 
 def test_checkout_cod_total_above_5000_rejected_when_possible_to_construct():

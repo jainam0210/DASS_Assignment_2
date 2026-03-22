@@ -143,6 +143,19 @@ def _get_any_in_stock_active_product():
     return candidates[0]
 
 
+def _admin_get_product_stock(product_id):
+    resp = requests.get(f"{BASE_URL}/api/v1/admin/products", headers=_admin_headers(), timeout=10)
+    assert resp.status_code == 200
+    products = _extract_products_list(resp.json())
+    if not products:
+        return None
+    for prod in products:
+        pid = _extract_product_id(prod)
+        if pid == product_id:
+            return _extract_product_stock(prod)
+    return None
+
+
 def _cart_clear(user_id):
     return requests.delete(f"{BASE_URL}/api/v1/cart/clear", headers=_user_headers(user_id), timeout=10)
 
@@ -194,6 +207,35 @@ def _create_order_and_get_id(user_id):
     assert after_orders, "Checkout succeeded but no order appears in orders list"
 
     # Identify the new order by set difference; fall back to max order_id.
+    after_ids = [oid for oid in (_extract_order_id(o) for o in after_orders) if isinstance(oid, int)]
+    new_ids = [oid for oid in after_ids if oid not in before_ids]
+    if new_ids:
+        return max(new_ids)
+    return max(after_ids)
+
+
+def _create_order_for_product_and_get_id(user_id, product_id, quantity):
+    before_list = requests.get(f"{BASE_URL}/api/v1/orders", headers=_user_headers(user_id), timeout=10)
+    assert before_list.status_code == 200
+    before_orders = _extract_orders_list(before_list.json())
+    before_ids = {
+        oid
+        for oid in (_extract_order_id(o) for o in before_orders)
+        if isinstance(oid, int)
+    }
+
+    _cart_clear(user_id)
+    added = _cart_add(user_id, product_id, quantity)
+    assert added.status_code in (200, 201)
+
+    checkout_resp = _checkout(user_id, "CARD")
+    assert checkout_resp.status_code == 200
+
+    after_list = requests.get(f"{BASE_URL}/api/v1/orders", headers=_user_headers(user_id), timeout=10)
+    assert after_list.status_code == 200
+    after_orders = _extract_orders_list(after_list.json())
+    assert after_orders, "Checkout succeeded but no order appears in orders list"
+
     after_ids = [oid for oid in (_extract_order_id(o) for o in after_orders) if isinstance(oid, int)]
     new_ids = [oid for oid in after_ids if oid not in before_ids]
     if new_ids:
@@ -284,6 +326,20 @@ def test_orders_cancel_non_existent_returns_404():
     assert response.status_code == 404
 
 
+def test_orders_cancel_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+    order_id = _ensure_at_least_one_order_exists(user_id)
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/orders/{order_id}/cancel",
+        headers={"X-User-ID": str(user_id)},
+        json={},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
 def test_orders_cancel_delivered_rejected_when_delivered_order_exists():
     user_id = _get_existing_user_id()
 
@@ -349,3 +405,76 @@ def test_orders_invoice_existing_order_returns_200_and_totals_are_consistent_whe
     # Spec: GST is 5% and added only once.
     expected_gst = subtotal * 0.05
     assert gst == pytest.approx(expected_gst, abs=0.01)
+
+
+def test_orders_invoice_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+    order_id = _ensure_at_least_one_order_exists(user_id)
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/orders/{order_id}/invoice",
+        headers={"X-User-ID": str(user_id)},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("bad_id", ["abc", "1.5", "-1", "0"])
+def test_orders_detail_bad_id_format_rejected(bad_id):
+    user_id = _get_existing_user_id()
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/orders/{bad_id}",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_orders_cancel_non_delivered_order_succeeds_when_possible():
+    user_id = _get_existing_user_id()
+
+    order_id = _create_order_and_get_id(user_id)
+    response = requests.post(
+        f"{BASE_URL}/api/v1/orders/{order_id}/cancel",
+        headers=_user_headers(user_id),
+        json={},
+        timeout=10,
+    )
+
+    # Some implementations may return 200 or 204.
+    assert response.status_code in (200, 204)
+
+
+def test_orders_cancel_restores_stock_exactly_when_stock_field_available():
+    user_id = _get_existing_user_id()
+
+    pid, _price, stock_before = _get_any_in_stock_active_product()
+    if stock_before is None:
+        pytest.skip("Stock not available; cannot validate stock restoration")
+    if stock_before < 1:
+        pytest.skip("Insufficient stock")
+
+    order_id = _create_order_for_product_and_get_id(user_id, pid, 1)
+
+    stock_after_checkout = _admin_get_product_stock(pid)
+    if stock_after_checkout is None:
+        pytest.skip("Could not re-read stock after checkout")
+
+    assert stock_after_checkout == stock_before - 1
+
+    cancel_resp = requests.post(
+        f"{BASE_URL}/api/v1/orders/{order_id}/cancel",
+        headers=_user_headers(user_id),
+        json={},
+        timeout=10,
+    )
+    assert cancel_resp.status_code in (200, 204)
+
+    stock_after_cancel = _admin_get_product_stock(pid)
+    if stock_after_cancel is None:
+        pytest.skip("Could not re-read stock after cancel")
+
+    assert stock_after_cancel == stock_before

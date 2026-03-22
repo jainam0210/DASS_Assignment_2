@@ -71,6 +71,15 @@ def _extract_address_id(address_obj):
     return None
 
 
+def _extract_is_default(address_obj):
+    if not isinstance(address_obj, dict):
+        return None
+    value = address_obj.get("is_default", address_obj.get("isDefault"))
+    if isinstance(value, bool):
+        return value
+    return None
+
+
 def _post_address(user_id, payload):
     return requests.post(
         f"{BASE_URL}/api/v1/addresses",
@@ -258,3 +267,117 @@ def test_addresses_delete_existing_address_succeeds():
     )
 
     assert response.status_code in (200, 204)
+
+
+def test_addresses_post_label_other_accepted():
+    user_id = _get_existing_user_id()
+
+    payload = _make_valid_address_payload(is_default=False)
+    payload["label"] = "OTHER"
+    response = _post_address(user_id, payload)
+
+    assert response.status_code in (200, 201)
+
+
+def test_addresses_post_label_lowercase_rejected():
+    user_id = _get_existing_user_id()
+
+    payload = _make_valid_address_payload(is_default=False)
+    payload["label"] = "home"
+    response = _post_address(user_id, payload)
+
+    assert response.status_code == 400
+
+
+def test_addresses_post_is_default_wrong_type_rejected():
+    user_id = _get_existing_user_id()
+
+    payload = _make_valid_address_payload(is_default=False)
+    payload["is_default"] = "true"
+    response = _post_address(user_id, payload)
+
+    assert response.status_code == 400
+
+
+def test_addresses_put_is_default_wrong_type_rejected():
+    user_id = _get_existing_user_id()
+
+    created = _post_address(user_id, _make_valid_address_payload(is_default=False))
+    assert created.status_code in (200, 201)
+    created_payload = created.json()
+    address_id = _extract_address_id(created_payload) or _extract_address_id(created_payload.get("address", {}))
+    if address_id is None:
+        pytest.skip("Could not infer address_id from POST /addresses response")
+
+    response = requests.put(
+        f"{BASE_URL}/api/v1/addresses/{address_id}",
+        headers=_user_headers(user_id),
+        json={"street": "Valid Street 12345", "is_default": "false"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_addresses_post_missing_json_body_rejected():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/addresses",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_addresses_put_missing_json_body_rejected():
+    user_id = _get_existing_user_id()
+
+    created = _post_address(user_id, _make_valid_address_payload(is_default=False))
+    assert created.status_code in (200, 201)
+    created_payload = created.json()
+    address_id = _extract_address_id(created_payload) or _extract_address_id(created_payload.get("address", {}))
+    if address_id is None:
+        pytest.skip("Could not infer address_id from POST /addresses response")
+
+    response = requests.put(
+        f"{BASE_URL}/api/v1/addresses/{address_id}",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_addresses_default_uniqueness_enforced_when_creating_multiple_defaults():
+    user_id = _get_existing_user_id()
+
+    first = _post_address(user_id, _make_valid_address_payload(is_default=True))
+    assert first.status_code in (200, 201)
+    first_payload = first.json()
+    first_id = _extract_address_id(first_payload) or _extract_address_id(first_payload.get("address", {}))
+    if first_id is None:
+        pytest.skip("Could not infer first address_id from POST /addresses response")
+
+    second = _post_address(user_id, _make_valid_address_payload(is_default=True))
+    assert second.status_code in (200, 201)
+    second_payload = second.json()
+    second_id = _extract_address_id(second_payload) or _extract_address_id(second_payload.get("address", {}))
+    if second_id is None:
+        pytest.skip("Could not infer second address_id from POST /addresses response")
+
+    response = requests.get(f"{BASE_URL}/api/v1/addresses", headers=_user_headers(user_id), timeout=10)
+    assert response.status_code == 200
+    addresses = _extract_addresses_list(response.json())
+    if not addresses:
+        pytest.skip("GET /addresses did not return a list; cannot validate default uniqueness")
+
+    defaults = [a for a in addresses if _extract_is_default(a) is True]
+    assert len(defaults) <= 1
+
+    # If the API exposes both addresses, verify the latest default won.
+    by_id = {(_extract_address_id(a)): a for a in addresses if isinstance(a, dict)}
+    if first_id in by_id and second_id in by_id:
+        assert _extract_is_default(by_id[second_id]) is True
+        assert _extract_is_default(by_id[first_id]) is False

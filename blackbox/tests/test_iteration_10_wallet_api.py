@@ -134,6 +134,30 @@ def test_wallet_get_missing_user_header_returns_400():
     assert response.status_code == 400
 
 
+def test_wallet_get_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/wallet",
+        headers={"X-User-ID": str(user_id)},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
+def test_wallet_get_roll_header_wrong_type_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/wallet",
+        headers={"X-Roll-Number": "abc", "X-User-ID": str(user_id)},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
 def test_wallet_add_amount_zero_or_negative_rejected():
     user_id = _get_existing_user_id()
 
@@ -142,12 +166,70 @@ def test_wallet_add_amount_zero_or_negative_rejected():
         assert response.status_code == 400
 
 
+def test_wallet_add_missing_amount_field_rejected():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/wallet/add",
+        headers=_user_headers(user_id),
+        json={},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_wallet_add_amount_wrong_type_rejected():
+    user_id = _get_existing_user_id()
+
+    response = _wallet_add(user_id, "10")
+
+    assert response.status_code == 400
+
+
+def test_wallet_add_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/wallet/add",
+        headers={"X-User-ID": str(user_id)},
+        json={"amount": 1},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
+def test_wallet_pay_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/wallet/pay",
+        headers={"X-User-ID": str(user_id)},
+        json={"amount": 1},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
 def test_wallet_add_amount_above_100000_rejected():
     user_id = _get_existing_user_id()
 
     response = _wallet_add(user_id, 100001)
 
     assert response.status_code == 400
+
+
+def test_wallet_add_amount_100000_accepted_by_spec():
+    user_id = _get_existing_user_id()
+
+    before = _wallet_get(user_id)
+    response = _wallet_add(user_id, 100000)
+    if response.status_code != 200:
+        pytest.fail(f"Expected 200 for add amount=100000 per spec, got {response.status_code}: {response.text}")
+    after = _wallet_get(user_id)
+    assert after == before + 100000
 
 
 def test_wallet_add_valid_amount_increases_balance_exactly():
@@ -169,6 +251,27 @@ def test_wallet_pay_amount_zero_or_negative_rejected():
     for amount in (0, -10):
         response = _wallet_pay(user_id, amount)
         assert response.status_code == 400
+
+
+def test_wallet_pay_missing_amount_field_rejected():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/wallet/pay",
+        headers=_user_headers(user_id),
+        json={},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_wallet_pay_amount_wrong_type_rejected():
+    user_id = _get_existing_user_id()
+
+    response = _wallet_pay(user_id, "1")
+
+    assert response.status_code == 400
 
 
 def test_wallet_pay_insufficient_balance_rejected():

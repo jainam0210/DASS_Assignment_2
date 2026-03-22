@@ -103,6 +103,18 @@ def test_profile_get_wrong_user_header_type_returns_400():
     assert response.status_code == 400
 
 
+def test_profile_get_roll_header_wrong_type_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/profile",
+        headers={"X-Roll-Number": "bad-roll", "X-User-ID": str(user_id)},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
 @pytest.mark.parametrize("invalid_user_id", [0, -1])
 def test_profile_get_user_id_boundary_non_positive_returns_400(invalid_user_id):
     response = requests.get(
@@ -141,6 +153,54 @@ def test_profile_put_missing_required_field_returns_400():
     assert response.status_code == 400
 
 
+def test_profile_put_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+
+    response = requests.put(
+        f"{BASE_URL}/api/v1/profile",
+        headers={"X-User-ID": str(user_id)},
+        json={"name": "Valid Name", "phone": "9999999999"},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
+def test_profile_put_roll_header_wrong_type_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.put(
+        f"{BASE_URL}/api/v1/profile",
+        headers={"X-Roll-Number": "not-an-int", "X-User-ID": str(user_id)},
+        json={"name": "Valid Name", "phone": "9999999999"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_profile_put_missing_user_header_returns_400():
+    response = requests.put(
+        f"{BASE_URL}/api/v1/profile",
+        headers=_admin_headers(),
+        json={"name": "Valid Name", "phone": "9999999999"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_profile_put_wrong_user_header_type_returns_400():
+    response = requests.put(
+        f"{BASE_URL}/api/v1/profile",
+        headers={"X-Roll-Number": "2024101057", "X-User-ID": "abc"},
+        json={"name": "Valid Name", "phone": "9999999999"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
 def test_profile_put_wrong_data_types_returns_400():
     user_id = _get_existing_user_id()
 
@@ -152,6 +212,35 @@ def test_profile_put_wrong_data_types_returns_400():
     )
 
     assert response.status_code == 400
+
+
+def test_profile_put_phone_non_digits_rejected_with_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.put(
+        f"{BASE_URL}/api/v1/profile",
+        headers=_user_headers(user_id),
+        json={"name": "Valid Name", "phone": "12345abcde"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_profile_put_boundary_valid_name_lengths_accepted():
+    user_id = _get_existing_user_id()
+    current = requests.get(f"{BASE_URL}/api/v1/profile", headers=_user_headers(user_id), timeout=10)
+    assert current.status_code == 200
+    _, phone = _extract_profile_fields(current.json())
+
+    for name in ("A" * 2, "B" * 50):
+        response = requests.put(
+            f"{BASE_URL}/api/v1/profile",
+            headers=_user_headers(user_id),
+            json={"name": name, "phone": phone},
+            timeout=10,
+        )
+        assert response.status_code == 200
 
 
 @pytest.mark.parametrize(

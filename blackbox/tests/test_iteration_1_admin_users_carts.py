@@ -73,6 +73,16 @@ def test_admin_users_roll_header_wrong_type_returns_400():
     assert response.status_code == 400
 
 
+def test_admin_users_roll_header_boundary_high_int_returns_200():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/users",
+        headers=_admin_headers(2147483647),
+        timeout=10,
+    )
+
+    assert response.status_code == 200
+
+
 def test_admin_user_by_id_valid_existing_user_returns_200():
     users_response = requests.get(f"{BASE_URL}/api/v1/admin/users", headers=_admin_headers(), timeout=10)
     assert users_response.status_code == 200
@@ -118,6 +128,35 @@ def test_admin_user_by_id_boundary_high_value_non_existent_returns_404():
     assert response.status_code == 404
 
 
+def test_admin_user_by_id_missing_roll_header_returns_401():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/users/1",
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
+def test_admin_user_by_id_roll_header_wrong_type_returns_400():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/users/1",
+        headers={"X-Roll-Number": "not-an-int"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_admin_user_by_id_invalid_path_parameter_type_returns_404():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/users/abc",
+        headers=_admin_headers(),
+        timeout=10,
+    )
+
+    assert response.status_code == 404
+
+
 def test_admin_carts_valid_request_returns_200_and_collection():
     response = requests.get(f"{BASE_URL}/api/v1/admin/carts", headers=_admin_headers(), timeout=10)
 
@@ -142,3 +181,33 @@ def test_admin_carts_roll_header_wrong_type_returns_400():
     )
 
     assert response.status_code == 400
+
+
+def test_admin_carts_roll_header_boundary_high_int_returns_200():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/carts",
+        headers=_admin_headers(2147483647),
+        timeout=10,
+    )
+
+    assert response.status_code == 200
+
+
+def test_admin_carts_valid_without_x_user_id_header_returns_200():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/carts",
+        headers={"X-Roll-Number": "2024101057"},
+        timeout=10,
+    )
+
+    assert response.status_code == 200
+
+
+def test_admin_carts_invalid_path_parameter_type_returns_404():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/carts/abc",
+        headers=_admin_headers(),
+        timeout=10,
+    )
+
+    assert response.status_code == 404

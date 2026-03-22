@@ -64,7 +64,7 @@ Roll Number: 2024101057
 ## Iteration 5 (Addresses)
 - Test file: blackbox/tests/test_iteration_5_addresses_api.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_5_addresses_api.py
-- Result summary: 5 failed, 15 passed
+- Result summary: 6 failed, 21 passed
 
 ### Observed bugs
 - Iteration: 5
@@ -100,12 +100,23 @@ Roll Number: 2024101057
   Actual result observed: HTTP 200 (immutable field changes accepted)
   Notes: Observed acceptance for attempts to change label, city, and pincode via PUT.
 
+- Iteration: 5
+  Test file: blackbox/tests/test_iteration_5_addresses_api.py
+  Endpoint tested: PUT /api/v1/addresses/{address_id}
+  Request payload:
+    - URL: http://localhost:8080/api/v1/addresses/{address_id}
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"street": "Valid Street 12345", "is_default": "false"}
+  Expected result: HTTP 400 (is_default must be a boolean)
+  Actual result observed: HTTP 200 (string "false" accepted)
+  Notes: Indicates missing strict type validation for `is_default`.
+
 ---
 
 ## Iteration 6 (Products)
 - Test file: blackbox/tests/test_iteration_6_products_api.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_6_products_api.py
-- Result summary: 1 failed, 6 passed
+- Result summary: 2 failed, 14 passed
 
 ### Observed bugs
 - Iteration: 6
@@ -119,12 +130,23 @@ Roll Number: 2024101057
   Actual result observed: For at least one product ID present in both lists, price mismatched (example observed by test: user price 100.0 vs admin price 95.0).
   Notes: This indicates inconsistent pricing data between user-facing products list and admin products list.
 
+- Iteration: 6
+  Test file: blackbox/tests/test_iteration_6_products_api.py
+  Endpoint tested: GET /api/v1/products/{product_id}
+  Request payload:
+    - URL: http://localhost:8080/api/v1/products/{inactive_product_id}
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: None
+  Expected result: HTTP 404 (inactive products should not be user-accessible)
+  Actual result observed: HTTP 200 (inactive product details accessible)
+  Notes: Admin endpoint returns inactive products; user endpoints should hide inactive items.
+
 ---
 
 ## Iteration 7 (Cart)
 - Test file: blackbox/tests/test_iteration_7_cart_api.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_7_cart_api.py
-- Result summary: 2 failed, 14 passed, 1 skipped
+- Result summary: 4 failed, 17 passed, 2 skipped
 
 ### Observed bugs
 - Iteration: 7
@@ -148,6 +170,17 @@ Roll Number: 2024101057
   Expected result: If cart exposes item `subtotal` fields and a cart-level `total`, then total should equal the sum of item subtotals.
   Actual result observed: Total mismatch (example observed by test run: reported total 0.0 vs computed subtotal sum 120.0).
   Notes: Inconsistent cart totals; could lead to incorrect checkout amounts.
+
+- Iteration: 7
+  Test file: blackbox/tests/test_iteration_7_cart_api.py
+  Endpoint tested: GET /api/v1/cart
+  Request payload:
+    - URL: http://localhost:8080/api/v1/cart
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: None
+  Expected result: Cart total equals sum of all item subtotals, and subtotals should not be negative.
+  Actual result observed: With two items in cart, subtotals included an unexpected negative value and total did not match sum (example: total 120.0 vs subtotals [120.0, -126.0]).
+  Notes: Strongly suggests subtotal/discount math corruption, or missing inclusion of all items in total.
 
 ---
 
@@ -301,8 +334,8 @@ Roll Number: 2024101057
 
 ## Iteration 14 (Support Tickets)
 - Test file: blackbox/tests/test_iteration_14_support_tickets_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_14_support_tickets_api.py
+- Result summary: 18 passed
 
 ### Observed bugs
-- Not executed yet.
+- None observed in this iteration.

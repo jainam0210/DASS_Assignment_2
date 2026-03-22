@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import uuid
 import math
 
 import pytest
@@ -323,6 +324,19 @@ def test_coupon_apply_missing_roll_header_returns_401():
     assert response.status_code == 401
 
 
+def test_coupon_apply_roll_header_wrong_type_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/coupon/apply",
+        headers={"X-Roll-Number": "bad-roll", "X-User-ID": str(user_id)},
+        json={"coupon_code": "ANY"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
 def test_coupon_apply_missing_coupon_code_returns_400():
     user_id = _get_existing_user_id()
 
@@ -343,6 +357,81 @@ def test_coupon_apply_wrong_types_returns_400():
         f"{BASE_URL}/api/v1/coupon/apply",
         headers=_user_headers(user_id),
         json={"coupon_code": 12345},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_coupon_apply_missing_json_body_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/coupon/apply",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_coupon_apply_empty_coupon_code_rejected_with_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/coupon/apply",
+        headers=_user_headers(user_id),
+        json={"coupon_code": ""},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_coupon_apply_unknown_coupon_code_rejected_with_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/coupon/apply",
+        headers=_user_headers(user_id),
+        json={"coupon_code": f"ZZZ-{uuid.uuid4().hex[:12]}"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_coupon_remove_missing_user_header_returns_400():
+    response = requests.post(
+        f"{BASE_URL}/api/v1/coupon/remove",
+        headers=_admin_headers(),
+        json={},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_coupon_remove_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/coupon/remove",
+        headers={"X-User-ID": str(user_id)},
+        json={},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
+def test_coupon_remove_roll_header_wrong_type_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/coupon/remove",
+        headers={"X-Roll-Number": "not-an-int", "X-User-ID": str(user_id)},
+        json={},
         timeout=10,
     )
 

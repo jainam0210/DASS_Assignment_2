@@ -64,6 +64,16 @@ def test_admin_coupons_invalid_input_path_returns_404():
     assert response.status_code == 404
 
 
+def test_admin_coupons_valid_without_x_user_id_header_returns_200():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/coupons",
+        headers={"X-Roll-Number": "2024101057"},
+        timeout=10,
+    )
+
+    assert response.status_code == 200
+
+
 def test_admin_tickets_valid_request_returns_200_and_collection():
     response = requests.get(f"{BASE_URL}/api/v1/admin/tickets", headers=_admin_headers(), timeout=10)
 
@@ -90,6 +100,36 @@ def test_admin_tickets_roll_header_wrong_type_returns_400():
     assert response.status_code == 400
 
 
+def test_admin_tickets_boundary_high_roll_header_returns_200():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/tickets",
+        headers=_admin_headers(2147483647),
+        timeout=10,
+    )
+
+    assert response.status_code == 200
+
+
+def test_admin_tickets_invalid_input_path_returns_404():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/tickets/abc",
+        headers=_admin_headers(),
+        timeout=10,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_tickets_valid_without_x_user_id_header_returns_200():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/tickets",
+        headers={"X-Roll-Number": "2024101057", "X-User-ID": "1"},
+        timeout=10,
+    )
+
+    assert response.status_code == 200
+
+
 def test_admin_addresses_valid_request_returns_200_and_collection():
     response = requests.get(f"{BASE_URL}/api/v1/admin/addresses", headers=_admin_headers(), timeout=10)
 
@@ -114,3 +154,33 @@ def test_admin_addresses_roll_header_wrong_type_returns_400():
     )
 
     assert response.status_code == 400
+
+
+def test_admin_addresses_boundary_high_roll_header_returns_200():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/addresses",
+        headers=_admin_headers(2147483647),
+        timeout=10,
+    )
+
+    assert response.status_code == 200
+
+
+def test_admin_addresses_invalid_input_path_returns_404():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/addresses/abc",
+        headers=_admin_headers(),
+        timeout=10,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_addresses_valid_without_x_user_id_header_returns_200():
+    response = requests.get(
+        f"{BASE_URL}/api/v1/admin/addresses",
+        headers={"X-Roll-Number": "2024101057", "X-User-ID": "1"},
+        timeout=10,
+    )
+
+    assert response.status_code == 200

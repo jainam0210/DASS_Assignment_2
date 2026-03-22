@@ -115,6 +115,32 @@ def _get_in_stock_active_product():
     pytest.skip("No active in-stock product found in admin payload")
 
 
+def _get_two_distinct_active_products():
+    response = requests.get(f"{BASE_URL}/api/v1/admin/products", headers=_admin_headers(), timeout=10)
+    assert response.status_code == 200
+    products = _extract_list(response.json(), keys=("products",))
+    if not products:
+        pytest.skip("No products returned by admin")
+
+    selected = []
+    for prod in products:
+        if not _is_active(prod):
+            continue
+        pid = _extract_product_id(prod)
+        stock = _extract_stock(prod)
+        if pid is None:
+            continue
+        if isinstance(stock, int) and stock < 1:
+            continue
+        selected.append((pid, stock))
+        if len(selected) >= 2:
+            break
+
+    if len(selected) < 2:
+        pytest.skip("Not enough distinct active products found")
+    return selected[0], selected[1]
+
+
 def _cart_get(user_id):
     return requests.get(f"{BASE_URL}/api/v1/cart", headers=_user_headers(user_id), timeout=10)
 
@@ -267,6 +293,18 @@ def test_cart_add_wrong_body_types_return_400():
     assert response.status_code == 400
 
 
+def test_cart_add_missing_json_body_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/cart/add",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
 def test_cart_add_non_existent_product_returns_404():
     user_id = _get_existing_user_id()
 
@@ -285,6 +323,21 @@ def test_cart_add_quantity_exceeds_stock_returns_400_when_stock_available():
     response = _cart_add(user_id, product_id, stock + 1)
 
     assert response.status_code == 400
+
+
+def test_cart_add_quantity_exact_stock_accepted_when_stock_available():
+    user_id = _get_existing_user_id()
+    product_id, stock = _get_in_stock_active_product()
+
+    if stock is None:
+        pytest.skip("Stock not available in admin payload")
+    if stock < 1:
+        pytest.skip("No stock to validate")
+
+    _cart_clear(user_id)
+    response = _cart_add(user_id, product_id, stock)
+
+    assert response.status_code in (200, 201)
 
 
 def test_cart_add_valid_then_add_same_product_accumulates_quantity():
@@ -334,6 +387,28 @@ def test_cart_update_quantity_invalid_returns_400():
     assert response.status_code == 400
 
 
+def test_cart_update_missing_json_body_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/cart/update",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_cart_update_product_not_in_cart_returns_404():
+    user_id = _get_existing_user_id()
+    product_id, _ = _get_in_stock_active_product()
+
+    _cart_clear(user_id)
+    response = _cart_update(user_id, product_id, 1)
+
+    assert response.status_code == 404
+
+
 def test_cart_remove_product_not_in_cart_returns_404():
     user_id = _get_existing_user_id()
 
@@ -342,6 +417,18 @@ def test_cart_remove_product_not_in_cart_returns_404():
     response = _cart_remove(user_id, 2147483647)
 
     assert response.status_code == 404
+
+
+def test_cart_remove_missing_json_body_returns_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/cart/remove",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
 
 
 def test_cart_remove_existing_product_succeeds_then_second_remove_returns_404():
@@ -408,3 +495,43 @@ def test_cart_subtotals_and_total_are_consistent_when_fields_present():
         pytest.skip("Cart response did not provide a total field")
 
     assert abs(reported_total - computed_total) < 1e-6
+
+
+def test_cart_total_equals_sum_of_two_item_subtotals_when_available():
+    user_id = _get_existing_user_id()
+
+    (pid1, stock1), (pid2, stock2) = _get_two_distinct_active_products()
+    if stock1 is not None and stock1 < 1:
+        pytest.skip("No stock for first product")
+    if stock2 is not None and stock2 < 1:
+        pytest.skip("No stock for second product")
+
+    _cart_clear(user_id)
+    r1 = _cart_add(user_id, pid1, 1)
+    assert r1.status_code in (200, 201)
+    r2 = _cart_add(user_id, pid2, 1)
+    assert r2.status_code in (200, 201)
+
+    cart = _cart_get(user_id)
+    assert cart.status_code == 200
+    payload = cart.json()
+    items = _extract_cart_items(payload)
+    if len(items) < 2:
+        pytest.skip("Cart response does not expose multiple items")
+
+    subtotals = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        subtotal = item.get("subtotal")
+        if isinstance(subtotal, (int, float)):
+            subtotals.append(float(subtotal))
+
+    if len(subtotals) < 2:
+        pytest.skip("Cart items did not provide subtotals")
+
+    reported_total = _get_cart_total(payload)
+    if reported_total is None:
+        pytest.skip("Cart response did not provide a total field")
+
+    assert abs(reported_total - sum(subtotals)) < 1e-6

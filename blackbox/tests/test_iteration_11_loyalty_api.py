@@ -109,12 +109,58 @@ def test_loyalty_get_missing_user_header_returns_400():
     assert response.status_code == 400
 
 
+def test_loyalty_get_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+
+    response = requests.get(
+        f"{BASE_URL}/api/v1/loyalty",
+        headers={"X-User-ID": str(user_id)},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
+
+
 def test_loyalty_redeem_amount_less_than_1_rejected():
     user_id = _get_existing_user_id()
 
     for amount in (0, -1):
         response = _redeem(user_id, amount)
         assert response.status_code == 400
+
+
+def test_loyalty_redeem_missing_amount_field_rejected():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/loyalty/redeem",
+        headers=_user_headers(user_id),
+        json={},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_loyalty_redeem_amount_wrong_type_rejected():
+    user_id = _get_existing_user_id()
+
+    response = _redeem(user_id, "1")
+
+    assert response.status_code == 400
+
+
+def test_loyalty_redeem_missing_roll_header_returns_401():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/loyalty/redeem",
+        headers={"X-User-ID": str(user_id)},
+        json={"amount": 1},
+        timeout=10,
+    )
+
+    assert response.status_code == 401
 
 
 def test_loyalty_redeem_more_than_available_points_rejected():
