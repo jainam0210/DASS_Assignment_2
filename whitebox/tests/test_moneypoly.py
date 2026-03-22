@@ -95,3 +95,121 @@ def test_dice_describe():
     dice.die2 = 4
     description = dice.describe()
     assert "DOUBLES" in description
+
+
+# ============================================================================
+# PROPERTY GROUP TESTS
+# ============================================================================
+
+def test_property_group_initialization():
+    """Test that property groups are properly initialized."""
+    group = PropertyGroup("Brown", "brown")
+    assert group.name == "Brown"
+    assert group.color == "brown"
+    assert len(group.properties) == 0
+
+
+def test_property_group_add_property():
+    """Test adding a property to a group."""
+    group = PropertyGroup("Brown", "brown")
+    prop = Property("Mediterranean Avenue", 1, 60, 2)
+    group.add_property(prop)
+    assert len(group.properties) == 1
+    assert prop in group.properties
+    assert prop.group == group
+
+
+def test_property_group_add_duplicate_property():
+    """Test that adding the same property twice doesn't duplicate it."""
+    group = PropertyGroup("Brown", "brown")
+    prop = Property("Mediterranean Avenue", 1, 60, 2)
+    group.add_property(prop)
+    group.add_property(prop)
+    assert len(group.properties) == 1
+
+
+def test_property_group_all_owned_by_single_owner():
+    """Test all_owned_by when one player owns all properties in group."""
+    group = PropertyGroup("Brown", "brown")
+    player1 = Player("Alice")
+
+    prop1 = Property("Mediterranean Avenue", 1, 60, 2, group)
+    prop2 = Property("Baltic Avenue", 3, 60, 4, group)
+
+    prop1.owner = player1
+    prop2.owner = player1
+
+    assert group.all_owned_by(player1) is True
+
+
+def test_property_group_all_owned_by_mixed_owners():
+    """Test all_owned_by when multiple players own properties in group."""
+    group = PropertyGroup("Brown", "brown")
+    player1 = Player("Alice")
+    player2 = Player("Bob")
+
+    prop1 = Property("Mediterranean Avenue", 1, 60, 2, group)
+    prop2 = Property("Baltic Avenue", 3, 60, 4, group)
+
+    prop1.owner = player1
+    prop2.owner = player2
+
+    # Should return False because not ALL properties are owned by player1
+    assert group.all_owned_by(player1) is False
+    assert group.all_owned_by(player2) is False
+
+
+def test_property_group_all_owned_by_partial_ownership():
+    """Test all_owned_by when player owns only some properties."""
+    group = PropertyGroup("Light Blue", "light_blue")
+    player1 = Player("Alice")
+
+    prop1 = Property("Oriental Avenue", 6, 100, 6, group)
+    prop2 = Property("Vermont Avenue", 8, 100, 6, group)
+    prop3 = Property("Connecticut Avenue", 9, 120, 8, group)
+
+    prop1.owner = player1
+    prop2.owner = player1
+    prop3.owner = None  # Unowned
+
+    # Should return False because not ALL properties are owned by player1
+    assert group.all_owned_by(player1) is False
+
+
+def test_property_group_all_owned_by_none():
+    """Test all_owned_by returns False when player is None."""
+    group = PropertyGroup("Brown", "brown")
+    prop1 = Property("Mediterranean Avenue", 1, 60, 2, group)
+
+    assert group.all_owned_by(None) is False
+
+
+def test_property_group_size():
+    """Test size method returns correct property count."""
+    group = PropertyGroup("Brown", "brown")
+    assert group.size() == 0
+
+    prop1 = Property("Mediterranean Avenue", 1, 60, 2, group)
+    assert group.size() == 1
+
+    prop2 = Property("Baltic Avenue", 3, 60, 4, group)
+    assert group.size() == 2
+
+
+def test_property_group_get_owner_counts():
+    """Test get_owner_counts returns correct ownership distribution."""
+    group = PropertyGroup("Light Blue", "light_blue")
+    player1 = Player("Alice")
+    player2 = Player("Bob")
+
+    prop1 = Property("Oriental Avenue", 6, 100, 6, group)
+    prop2 = Property("Vermont Avenue", 8, 100, 6, group)
+    prop3 = Property("Connecticut Avenue", 9, 120, 8, group)
+
+    prop1.owner = player1
+    prop2.owner = player1
+    prop3.owner = player2
+
+    counts = group.get_owner_counts()
+    assert counts[player1] == 2
+    assert counts[player2] == 1

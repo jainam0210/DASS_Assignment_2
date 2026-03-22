@@ -1,0 +1,71 @@
+# White-Box Testing Report - MoneyPoly Codebase
+
+## Project Information
+- **Project Name:** MoneyPoly
+- **Testing Framework:** pytest
+- **Test File:** `whitebox/tests/test_moneypoly.py`
+
+---
+
+## Error 1: Dice Roll Range (Lines 21-22 in dice.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/dice.py`
+**Lines Modified:** 21-22
+
+### Test Cases Added:
+1. `test_dice_initialization()` - Verifies dice start with zero values and zero streak counter.
+2. `test_dice_reset()` - Ensures reset() properly clears all dice state.
+3. `test_dice_roll_returns_total()` - Confirms roll() returns sum within expected range (2-12).
+4. `test_dice_roll_range()` - **[FAILING TEST]** Tests that individual die values fall within standard dice range (1-6).
+5. `test_dice_is_doubles()` - Validates doubles detection logic for matching dice values.
+6. `test_dice_total()` - Verifies total() correctly sums die1 and die2.
+7. `test_dice_doubles_streak_increments()` - Tests doubles streak counter logic.
+8. `test_dice_describe()` - Ensures describe() produces correct formatted output.
+
+### Error Discovery:
+The `test_dice_roll_range()` test failed after 100 rolls, revealing that dice values were constrained to 1-5 instead of the standard 1-6 range. The test used a loop of 100 iterations to ensure statistical coverage, and consistently found die values of 5 but never 6.
+
+### Root Cause:
+In `dice.py` lines 21-22, the `roll()` method used `random.randint(1, 5)` which generates values from 1 to 5 inclusive. Standard six-sided dice should generate values from 1 to 6.
+
+### Fix Applied:
+Changed `random.randint(1, 5)` to `random.randint(1, 6)` on both lines 21 and 22 to match standard dice behavior. This ensures the maximum roll is 12 (6+6) instead of 10 (5+5).
+
+**Impact:** This bug affected game balance, making high rolls impossible and reducing the average movement distance per turn by approximately 16.7%.
+
+**Time Taken:** 18 minutes
+
+---
+
+## Error 2: PropertyGroup Monopoly Detection (Line 83 in property.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/property.py`
+**Lines Modified:** 83
+
+### Test Cases Added:
+9. `test_property_group_initialization()` - Verifies property groups start empty with correct name/color.
+10. `test_property_group_add_property()` - Tests adding properties to a group and bidirectional linking.
+11. `test_property_group_add_duplicate_property()` - Ensures duplicate additions are prevented.
+12. `test_property_group_all_owned_by_single_owner()` - Tests monopoly detection when one player owns all properties.
+13. `test_property_group_all_owned_by_mixed_owners()` - **[FAILING TEST]** Tests that mixed ownership correctly returns False for all players.
+14. `test_property_group_all_owned_by_partial_ownership()` - **[FAILING TEST]** Tests partial ownership returns False (player owns 2 of 3 properties).
+15. `test_property_group_all_owned_by_none()` - Validates None player returns False.
+16. `test_property_group_size()` - Tests size() returns correct property count.
+17. `test_property_group_get_owner_counts()` - Verifies ownership distribution calculation.
+
+### Error Discovery:
+The `test_property_group_all_owned_by_mixed_owners()` and `test_property_group_all_owned_by_partial_ownership()` tests both failed. When a player owned only some properties in a group (not all), the method incorrectly returned `True` instead of `False`. This is a critical monopoly detection bug that would allow rent doubling when the player doesn't actually own the complete color group.
+
+### Root Cause:
+In `property.py` line 83, the `all_owned_by()` method used `any(p.owner == player for p in self.properties)` which checks if ANY property is owned by the player. However, the method name and docstring clearly indicate it should check if ALL properties are owned by the player. This is a classic logic error using the wrong quantifier.
+
+### Fix Applied:
+Changed `any()` to `all()` on line 83. The corrected expression `all(p.owner == player for p in self.properties)` now properly checks that every single property in the group is owned by the specified player before returning True.
+
+**Impact:** This bug allowed players to receive doubled rent when they owned only partial color groups. In Monopoly rules, rent should only double when a player owns ALL properties of a color. This bug gave unfair economic advantages and broke game balance.
+
+**Time Taken:** 20 minutes
+
+---
