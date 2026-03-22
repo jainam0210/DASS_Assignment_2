@@ -156,3 +156,29 @@ Added `self._funds -= amount` inside `give_loan()` for valid (positive) loan amo
 **Time Taken:** 14 minutes
 
 ---
+
+## Error 6: Player.net_worth() Ignores Property Values (Line 36 in player.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/player.py`
+**Lines Modified:** 38-39
+
+### Test Cases Added:
+36. `test_player_net_worth_without_properties_equals_balance()` - Added to verify the normal path: net worth equals balance when no properties are owned.
+37. `test_player_net_worth_includes_property_values()` - **[FAILING TEST]** Added as a regression to ensure property purchase values contribute to total net worth.
+38. `test_player_net_worth_multiple_properties_sum()` - Added to validate aggregation over multiple properties.
+
+### Error Discovery:
+`test_player_net_worth_includes_property_values()` failed because `net_worth()` returned only the player's cash balance and ignored the value of owned properties.
+
+### Root Cause:
+In `player.py`, `net_worth()` returned `self.balance` directly despite the docstring stating it returns the player's total net worth. This also affects ranking/winner logic which relies on `net_worth()`.
+
+### Fix Applied:
+Updated `net_worth()` to return `balance + sum(property.price for property in self.properties)` (using a safe `getattr` for robustness).
+
+**Impact:** Player rankings and end-game winner determination could be incorrect because property holdings were not reflected in net worth.
+
+**Time Taken:** 15 minutes
+
+---

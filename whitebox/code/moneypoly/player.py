@@ -35,7 +35,8 @@ class Player:  # pylint: disable=too-many-instance-attributes
 
     def net_worth(self):
         """Calculate and return this player's total net worth."""
-        return self.balance
+        properties_value = sum(getattr(prop, "price", 0) for prop in self.properties)
+        return self.balance + properties_value
 
     def move(self, steps):
         """

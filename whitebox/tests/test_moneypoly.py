@@ -318,6 +318,30 @@ def test_player_go_to_jail_sets_state_and_status_line():
     assert "[JAILED]" in player.status_line()
 
 
+def test_player_net_worth_without_properties_equals_balance():
+    """Test net_worth() equals balance when player owns no properties."""
+    player = Player("Alice", balance=1234)
+    assert player.net_worth() == 1234
+
+
+def test_player_net_worth_includes_property_values():
+    """Regression: net_worth() should include owned property values."""
+    player = Player("Alice", balance=1000)
+    prop = Property("Test Property", 1, 200, 10)
+    player.add_property(prop)
+
+    assert player.net_worth() == 1200
+
+
+def test_player_net_worth_multiple_properties_sum():
+    """Test net_worth() sums multiple owned properties."""
+    player = Player("Alice", balance=500)
+    player.add_property(Property("P1", 1, 60, 2))
+    player.add_property(Property("P2", 2, 100, 6))
+
+    assert player.net_worth() == 660
+
+
 # ============================================================================
 # BANK TESTS
 # ============================================================================
