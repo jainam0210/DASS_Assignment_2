@@ -108,3 +108,25 @@ Class and function docstrings are essential for code documentation and maintaina
 **Time Taken:** 7 minutes
 
 ---
+
+## Iteration 5: Fix Line Length Issues in cards.py
+
+**Date:** 2026-03-22
+**Files Modified:** 1 file
+**Issues Fixed:** 24 pylint warnings (C0301: line-too-long)
+
+**Changes:**
+- Reformatted all card dictionaries in cards.py to comply with the 100-character line limit
+- Removed excessive whitespace alignment that caused lines to exceed the limit
+- Split long dictionary entries across multiple lines while maintaining readability
+- Files modified:
+  - `moneypoly/cards.py`:
+    - Reformatted all 12 CHANCE_CARDS entries (lines 5-16)
+    - Reformatted all 12 COMMUNITY_CHEST_CARDS entries (lines 20-31)
+
+**Rationale:**
+PEP 8 recommends a maximum line length of 79-99 characters for better code readability, especially when viewing code side-by-side or on smaller screens. The excessive whitespace used for visual alignment made lines exceed 100 characters. Reformatting these lines improves compliance with Python style guidelines while maintaining code clarity and functionality.
+
+**Time Taken:** 9 minutes
+
+---
