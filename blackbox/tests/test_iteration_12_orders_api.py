@@ -1,6 +1,8 @@
 import pytest
 import requests
 
+import math
+
 BASE_URL = "http://localhost:8080"
 
 
@@ -77,6 +79,152 @@ def _extract_status(order_obj):
         value = order_obj.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip().upper()
+    return None
+
+
+def _extract_products_list(payload):
+    return _extract_list(payload, keys=("products",))
+
+
+def _extract_product_id(prod_obj):
+    if not isinstance(prod_obj, dict):
+        return None
+    pid = prod_obj.get("product_id", prod_obj.get("id"))
+    if isinstance(pid, int) and pid > 0:
+        return pid
+    return None
+
+
+def _extract_product_price(prod_obj):
+    if not isinstance(prod_obj, dict):
+        return None
+    price = prod_obj.get("price")
+    if isinstance(price, (int, float)) and price > 0:
+        return float(price)
+    return None
+
+
+def _extract_product_stock(prod_obj):
+    if not isinstance(prod_obj, dict):
+        return None
+    stock = prod_obj.get("stock", prod_obj.get("quantity"))
+    if isinstance(stock, int):
+        return stock
+    return None
+
+
+def _get_any_in_stock_active_product():
+    response = requests.get(f"{BASE_URL}/api/v1/admin/products", headers=_admin_headers(), timeout=10)
+    assert response.status_code == 200
+    products = _extract_products_list(response.json())
+    if not products:
+        pytest.skip("No products available to create an order")
+
+    # Prefer higher priced products to reduce quantity needed.
+    candidates = []
+    for prod in products:
+        if not isinstance(prod, dict):
+            continue
+        active = prod.get("is_active", prod.get("active"))
+        if isinstance(active, bool) and not active:
+            continue
+        pid = _extract_product_id(prod)
+        price = _extract_product_price(prod)
+        stock = _extract_product_stock(prod)
+        if pid is None or price is None:
+            continue
+        if isinstance(stock, int) and stock < 1:
+            continue
+        candidates.append((pid, price, stock))
+
+    if not candidates:
+        pytest.skip("No in-stock active products available to create an order")
+    candidates.sort(key=lambda t: t[1], reverse=True)
+    return candidates[0]
+
+
+def _cart_clear(user_id):
+    return requests.delete(f"{BASE_URL}/api/v1/cart/clear", headers=_user_headers(user_id), timeout=10)
+
+
+def _cart_add(user_id, product_id, quantity):
+    return requests.post(
+        f"{BASE_URL}/api/v1/cart/add",
+        headers=_user_headers(user_id),
+        json={"product_id": product_id, "quantity": quantity},
+        timeout=10,
+    )
+
+
+def _checkout(user_id, payment_method):
+    return requests.post(
+        f"{BASE_URL}/api/v1/checkout",
+        headers=_user_headers(user_id),
+        json={"payment_method": payment_method},
+        timeout=10,
+    )
+
+
+def _create_order_and_get_id(user_id):
+    before_list = requests.get(f"{BASE_URL}/api/v1/orders", headers=_user_headers(user_id), timeout=10)
+    assert before_list.status_code == 200
+    before_orders = _extract_orders_list(before_list.json())
+    before_ids = {
+        oid
+        for oid in (_extract_order_id(o) for o in before_orders)
+        if isinstance(oid, int)
+    }
+
+    # Create a minimal order via CARD (avoids wallet constraints).
+    _cart_clear(user_id)
+    pid, price, stock = _get_any_in_stock_active_product()
+    qty = 1
+    if isinstance(stock, int):
+        qty = min(qty, stock)
+    added = _cart_add(user_id, pid, qty)
+    assert added.status_code in (200, 201)
+
+    checkout_resp = _checkout(user_id, "CARD")
+    assert checkout_resp.status_code == 200
+
+    # Re-fetch orders to confirm creation.
+    after_list = requests.get(f"{BASE_URL}/api/v1/orders", headers=_user_headers(user_id), timeout=10)
+    assert after_list.status_code == 200
+    after_orders = _extract_orders_list(after_list.json())
+    assert after_orders, "Checkout succeeded but no order appears in orders list"
+
+    # Identify the new order by set difference; fall back to max order_id.
+    after_ids = [oid for oid in (_extract_order_id(o) for o in after_orders) if isinstance(oid, int)]
+    new_ids = [oid for oid in after_ids if oid not in before_ids]
+    if new_ids:
+        return max(new_ids)
+    return max(after_ids)
+
+
+def _ensure_at_least_one_order_exists(user_id):
+    list_response = requests.get(f"{BASE_URL}/api/v1/orders", headers=_user_headers(user_id), timeout=10)
+    assert list_response.status_code == 200
+    orders = _extract_orders_list(list_response.json())
+    if orders:
+        return _extract_order_id(orders[0])
+
+    return _create_order_and_get_id(user_id)
+
+
+def _extract_invoice_numbers(payload):
+    if not isinstance(payload, dict):
+        return None
+
+    subtotal = payload.get("subtotal", payload.get("sub_total"))
+    gst = payload.get("gst")
+    if gst is None:
+        gst = payload.get("gst_amount", payload.get("tax"))
+    total = payload.get("total")
+    if total is None:
+        total = payload.get("total_amount", payload.get("grand_total"))
+
+    if all(isinstance(x, (int, float)) for x in (subtotal, gst, total)):
+        return float(subtotal), float(gst), float(total)
     return None
 
 
@@ -168,6 +316,8 @@ def test_orders_cancel_delivered_rejected_when_delivered_order_exists():
 def test_orders_invoice_existing_order_returns_200_and_totals_are_consistent_when_fields_present():
     user_id = _get_existing_user_id()
 
+    ensured_order_id = _ensure_at_least_one_order_exists(user_id)
+
     list_response = requests.get(f"{BASE_URL}/api/v1/orders", headers=_user_headers(user_id), timeout=10)
     assert list_response.status_code == 200
 
@@ -175,7 +325,7 @@ def test_orders_invoice_existing_order_returns_200_and_totals_are_consistent_whe
     if not orders:
         pytest.skip("No orders available to test invoice")
 
-    order_id = _extract_order_id(orders[0])
+    order_id = ensured_order_id or _extract_order_id(orders[0])
     if order_id is None:
         pytest.skip("Could not infer order_id")
 
@@ -189,11 +339,13 @@ def test_orders_invoice_existing_order_returns_200_and_totals_are_consistent_whe
     payload = response.json()
     assert isinstance(payload, dict)
 
-    subtotal = payload.get("subtotal")
-    gst = payload.get("gst") or payload.get("gst_amount")
-    total = payload.get("total")
+    extracted = _extract_invoice_numbers(payload)
+    assert extracted is not None, f"Invoice payload missing numeric subtotal/gst/total fields: {payload}"
+    subtotal, gst, total = extracted
 
-    if not all(isinstance(x, (int, float)) for x in (subtotal, gst, total)):
-        pytest.skip("Invoice payload did not expose subtotal/gst/total numeric fields")
+    # Totals must be consistent.
+    assert abs((subtotal + gst) - total) < 1e-6
 
-    assert abs((float(subtotal) + float(gst)) - float(total)) < 1e-6
+    # Spec: GST is 5% and added only once.
+    expected_gst = subtotal * 0.05
+    assert gst == pytest.approx(expected_gst, abs=0.01)

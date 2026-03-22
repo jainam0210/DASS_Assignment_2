@@ -227,11 +227,24 @@ Roll Number: 2024101057
 
 ## Iteration 12 (Orders)
 - Test file: blackbox/tests/test_iteration_12_orders_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_12_orders_api.py
+- Result summary: 1 failed, 6 passed
+
+### Notes
+- Earlier run had 1 skipped test because the invoice payload didn't expose the expected numeric `subtotal`/`gst`/`total` keys.
+- Strengthened the test to accept schema variants (e.g., `gst_amount`, `total_amount`) and to validate GST math deterministically.
 
 ### Observed bugs
-- Not executed yet.
+- Iteration: 12
+  Test file: blackbox/tests/test_iteration_12_orders_api.py
+  Endpoint tested: GET /api/v1/orders/{order_id}/invoice
+  Request payload:
+    - URL: http://localhost:8080/api/v1/orders/{order_id}/invoice
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: None
+  Expected result: Invoice shows subtotal (pre-tax), GST amount = 5% of subtotal, and total = subtotal + GST
+  Actual result observed: Invoice totals are internally consistent but GST percentage is wrong (example observed: subtotal 120.0, gst_amount 12.3; expected GST 6.0)
+  Notes: Violates spec: "GST is 5 percent and is added only once.".
 
 ---
 
