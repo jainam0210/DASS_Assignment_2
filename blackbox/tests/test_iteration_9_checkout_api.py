@@ -47,11 +47,11 @@ def _get_existing_user_id():
 
     users = _extract_users_list(response.json())
     if not users:
-        pytest.skip("No users available to test user-scoped endpoints")
+        pytest.fail("No users available to test user-scoped endpoints")
 
     user_id = _extract_user_id(users[0])
     if user_id is None:
-        pytest.skip("Could not infer user_id from admin users payload")
+        pytest.fail("Could not infer user_id from admin users payload")
 
     return user_id
 
@@ -119,7 +119,7 @@ def _select_product_for_cart(min_total=None):
     assert resp.status_code == 200
     products = _extract_list(resp.json(), keys=("products",))
     if not products:
-        pytest.skip("No products in admin payload")
+        pytest.fail("No products in admin payload")
 
     for prod in products:
         if not _is_active(prod):
@@ -140,7 +140,7 @@ def _select_product_for_cart(min_total=None):
         # fallback
         return pid, 1
 
-    pytest.skip("No suitable product found")
+    pytest.fail("No suitable product found")
 
 
 def _extract_payment_status(payload):
@@ -157,7 +157,7 @@ def _select_product_for_cart_with_max_total(max_total):
     assert resp.status_code == 200
     products = _extract_list(resp.json(), keys=("products",))
     if not products:
-        pytest.skip("No products in admin payload")
+        pytest.fail("No products in admin payload")
 
     for prod in products:
         if not _is_active(prod):
@@ -172,7 +172,42 @@ def _select_product_for_cart_with_max_total(max_total):
         if price <= max_total:
             return pid, 1
 
-    pytest.skip("Could not find a product with price <= max_total")
+    pytest.fail("Could not find a product with price <= max_total")
+
+
+def _wallet_get_balance(user_id):
+    resp = requests.get(f"{BASE_URL}/api/v1/wallet", headers=_user_headers(user_id), timeout=10)
+    assert resp.status_code == 200
+    payload = resp.json()
+    if isinstance(payload, dict):
+        for key in ("balance", "wallet_balance", "walletBalance"):
+            value = payload.get(key)
+            if isinstance(value, (int, float)):
+                return float(value)
+        nested = payload.get("wallet")
+        if isinstance(nested, dict):
+            value = nested.get("balance")
+            if isinstance(value, (int, float)):
+                return float(value)
+    pytest.fail("Could not infer wallet balance from /wallet payload")
+
+
+def _wallet_add(user_id, amount):
+    return requests.post(
+        f"{BASE_URL}/api/v1/wallet/add",
+        headers=_user_headers(user_id),
+        json={"amount": amount},
+        timeout=10,
+    )
+
+
+def _ensure_wallet_balance_at_least(user_id, minimum_balance):
+    current = _wallet_get_balance(user_id)
+    if current >= minimum_balance:
+        return
+    needed = minimum_balance - current
+    resp = _wallet_add(user_id, int(needed) + 1)
+    assert resp.status_code == 200
 
 
 def _checkout(user_id, payment_method):
@@ -261,8 +296,7 @@ def test_checkout_card_non_empty_cart_succeeds_and_paid_status_when_available():
 
     response = _checkout(user_id, "CARD")
 
-    if response.status_code != 200:
-        pytest.skip("Checkout failed due to unknown constraints; validate during execution phase")
+    assert response.status_code == 200
 
     payload = response.json()
     if isinstance(payload, dict):
@@ -280,8 +314,7 @@ def test_checkout_cod_non_empty_cart_below_threshold_succeeds_and_pending_status
     assert added.status_code in (200, 201)
 
     response = _checkout(user_id, "COD")
-    if response.status_code != 200:
-        pytest.skip("COD checkout failed due to unknown constraints; validate during execution phase")
+    assert response.status_code == 200
 
     status = _extract_payment_status(response.json())
     if status is not None:
@@ -291,14 +324,16 @@ def test_checkout_cod_non_empty_cart_below_threshold_succeeds_and_pending_status
 def test_checkout_wallet_non_empty_cart_sets_pending_status_when_checkout_succeeds():
     user_id = _get_existing_user_id()
 
+    # Make this deterministic even if the implementation tries to immediately validate/deduct wallet funds.
+    _ensure_wallet_balance_at_least(user_id, 100.0)
+
     _cart_clear(user_id)
     pid, qty = _select_product_for_cart()
     added = _cart_add(user_id, pid, qty)
     assert added.status_code in (200, 201)
 
     response = _checkout(user_id, "WALLET")
-    if response.status_code != 200:
-        pytest.skip("Wallet checkout failed (possibly insufficient balance); validate during execution phase")
+    assert response.status_code == 200
 
     status = _extract_payment_status(response.json())
     if status is not None:
@@ -314,8 +349,7 @@ def test_checkout_success_clears_cart_empty_cart_rejected_afterwards_when_possib
     assert added.status_code in (200, 201)
 
     response = _checkout(user_id, "CARD")
-    if response.status_code != 200:
-        pytest.skip("Checkout failed due to unknown constraints; validate during execution phase")
+    assert response.status_code == 200
 
     # After successful checkout, cart should be empty, and a second checkout should be rejected.
     response2 = _checkout(user_id, "CARD")
@@ -333,3 +367,49 @@ def test_checkout_cod_total_above_5000_rejected_when_possible_to_construct():
     response = _checkout(user_id, "COD")
 
     assert response.status_code == 400
+
+
+def test_checkout_missing_json_body_rejected_with_400():
+    user_id = _get_existing_user_id()
+    response = requests.post(
+        f"{BASE_URL}/api/v1/checkout",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+    assert response.status_code == 400
+
+
+def test_checkout_roll_header_wrong_type_returns_400():
+    user_id = _get_existing_user_id()
+    response = requests.post(
+        f"{BASE_URL}/api/v1/checkout",
+        headers={"X-Roll-Number": "bad-roll", "X-User-ID": str(user_id)},
+        json={"payment_method": "CARD"},
+        timeout=10,
+    )
+    assert response.status_code == 400
+
+
+def test_checkout_totals_gst_consistent_when_fields_present():
+    user_id = _get_existing_user_id()
+
+    _cart_clear(user_id)
+    pid, qty = _select_product_for_cart()
+    added = _cart_add(user_id, pid, qty)
+    assert added.status_code in (200, 201)
+
+    response = _checkout(user_id, "CARD")
+    assert response.status_code == 200
+
+    payload = response.json()
+    if not isinstance(payload, dict):
+        return
+
+    subtotal = payload.get("subtotal")
+    gst = payload.get("gst")
+    total = payload.get("total")
+    if not (isinstance(subtotal, (int, float)) and isinstance(gst, (int, float)) and isinstance(total, (int, float))):
+        return
+
+    assert float(total) == pytest.approx(float(subtotal) + float(gst), abs=0.01)
+    assert float(gst) == pytest.approx(float(subtotal) * 0.05, abs=0.01)

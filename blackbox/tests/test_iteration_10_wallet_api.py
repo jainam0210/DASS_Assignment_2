@@ -47,11 +47,11 @@ def _get_existing_user_id():
 
     users = _extract_users_list(response.json())
     if not users:
-        pytest.skip("No users available to test user-scoped endpoints")
+        pytest.fail("No users available to test user-scoped endpoints")
 
     user_id = _extract_user_id(users[0])
     if user_id is None:
-        pytest.skip("Could not infer user_id from admin users payload")
+        pytest.fail("Could not infer user_id from admin users payload")
 
     return user_id
 
@@ -97,7 +97,7 @@ def _wallet_get(user_id):
     if balance is None:
         balance = _admin_get_wallet_balance(user_id)
     if balance is None:
-        pytest.skip("Could not infer wallet balance from API/admin payload")
+        pytest.fail("Could not infer wallet balance from API/admin payload")
     return balance
 
 
@@ -238,8 +238,7 @@ def test_wallet_add_valid_amount_increases_balance_exactly():
     before = _wallet_get(user_id)
     response = _wallet_add(user_id, 1)
 
-    if response.status_code != 200:
-        pytest.skip("Wallet add failed due to unknown constraints; validate during execution phase")
+    assert response.status_code == 200
 
     after = _wallet_get(user_id)
     assert after == before + 1
@@ -289,14 +288,57 @@ def test_wallet_pay_exact_amount_deducted_exactly_when_sufficient():
     balance = _wallet_get(user_id)
     if balance < 1:
         add = _wallet_add(user_id, 1)
-        if add.status_code != 200:
-            pytest.skip("Could not top-up wallet to run pay test")
+        assert add.status_code == 200
         balance = _wallet_get(user_id)
 
     response = _wallet_pay(user_id, 1)
 
-    if response.status_code != 200:
-        pytest.skip("Wallet pay failed due to unknown constraints; validate during execution phase")
+    assert response.status_code == 200
 
     after = _wallet_get(user_id)
     assert after == balance - 1
+
+
+def test_wallet_add_missing_json_body_rejected_with_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/wallet/add",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_wallet_pay_missing_json_body_rejected_with_400():
+    user_id = _get_existing_user_id()
+
+    response = requests.post(
+        f"{BASE_URL}/api/v1/wallet/pay",
+        headers=_user_headers(user_id),
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_wallet_pay_entire_balance_deducts_to_zero_when_possible():
+    user_id = _get_existing_user_id()
+
+    balance = _wallet_get(user_id)
+    if balance < 1:
+        add = _wallet_add(user_id, 5)
+        assert add.status_code == 200
+        balance = _wallet_get(user_id)
+
+    amount = int(balance)
+    if amount < 1:
+        amount = 1
+
+    before = _wallet_get(user_id)
+    pay = _wallet_pay(user_id, amount)
+    assert pay.status_code == 200
+
+    after = _wallet_get(user_id)
+    assert after == before - amount

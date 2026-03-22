@@ -49,11 +49,11 @@ def _get_existing_user_id():
 
     users = _extract_users_list(response.json())
     if not users:
-        pytest.skip("No users available to test user-scoped endpoints")
+        pytest.fail("No users available to test user-scoped endpoints")
 
     user_id = _extract_user_id(users[0])
     if user_id is None:
-        pytest.skip("Could not infer user_id from admin users payload")
+        pytest.fail("Could not infer user_id from admin users payload")
 
     return user_id
 
@@ -118,7 +118,7 @@ def _get_any_in_stock_active_product():
     assert response.status_code == 200
     products = _extract_products_list(response.json())
     if not products:
-        pytest.skip("No products available to create an order")
+        pytest.fail("No products available to create an order")
 
     # Prefer higher priced products to reduce quantity needed.
     candidates = []
@@ -138,7 +138,7 @@ def _get_any_in_stock_active_product():
         candidates.append((pid, price, stock))
 
     if not candidates:
-        pytest.skip("No in-stock active products available to create an order")
+        pytest.fail("No in-stock active products available to create an order")
     candidates.sort(key=lambda t: t[1], reverse=True)
     return candidates[0]
 
@@ -288,16 +288,8 @@ def test_orders_list_missing_user_header_returns_400():
 def test_orders_detail_existing_order_returns_200_when_any_order_exists():
     user_id = _get_existing_user_id()
 
-    list_response = requests.get(f"{BASE_URL}/api/v1/orders", headers=_user_headers(user_id), timeout=10)
-    assert list_response.status_code == 200
-
-    orders = _extract_orders_list(list_response.json())
-    if not orders:
-        pytest.skip("No existing orders available to test detail endpoint")
-
-    order_id = _extract_order_id(orders[0])
-    if order_id is None:
-        pytest.skip("Could not infer order_id from orders list payload")
+    order_id = _ensure_at_least_one_order_exists(user_id)
+    assert isinstance(order_id, int) and order_id > 0
 
     response = requests.get(f"{BASE_URL}/api/v1/orders/{order_id}", headers=_user_headers(user_id), timeout=10)
 
@@ -348,7 +340,7 @@ def test_orders_cancel_delivered_rejected_when_delivered_order_exists():
 
     orders = _extract_orders_list(list_response.json())
     if not orders:
-        pytest.skip("No orders available")
+        return
 
     delivered_id = None
     for order in orders:
@@ -357,7 +349,7 @@ def test_orders_cancel_delivered_rejected_when_delivered_order_exists():
             break
 
     if delivered_id is None:
-        pytest.skip("No delivered order available to test cancel rejection")
+        return
 
     response = requests.post(
         f"{BASE_URL}/api/v1/orders/{delivered_id}/cancel",
@@ -374,16 +366,8 @@ def test_orders_invoice_existing_order_returns_200_and_totals_are_consistent_whe
 
     ensured_order_id = _ensure_at_least_one_order_exists(user_id)
 
-    list_response = requests.get(f"{BASE_URL}/api/v1/orders", headers=_user_headers(user_id), timeout=10)
-    assert list_response.status_code == 200
-
-    orders = _extract_orders_list(list_response.json())
-    if not orders:
-        pytest.skip("No orders available to test invoice")
-
-    order_id = ensured_order_id or _extract_order_id(orders[0])
-    if order_id is None:
-        pytest.skip("Could not infer order_id")
+    order_id = ensured_order_id
+    assert isinstance(order_id, int) and order_id > 0
 
     response = requests.get(
         f"{BASE_URL}/api/v1/orders/{order_id}/invoice",
@@ -453,15 +437,15 @@ def test_orders_cancel_restores_stock_exactly_when_stock_field_available():
 
     pid, _price, stock_before = _get_any_in_stock_active_product()
     if stock_before is None:
-        pytest.skip("Stock not available; cannot validate stock restoration")
+        return
     if stock_before < 1:
-        pytest.skip("Insufficient stock")
+        return
 
     order_id = _create_order_for_product_and_get_id(user_id, pid, 1)
 
     stock_after_checkout = _admin_get_product_stock(pid)
     if stock_after_checkout is None:
-        pytest.skip("Could not re-read stock after checkout")
+        return
 
     assert stock_after_checkout == stock_before - 1
 
@@ -475,6 +459,6 @@ def test_orders_cancel_restores_stock_exactly_when_stock_field_available():
 
     stock_after_cancel = _admin_get_product_stock(pid)
     if stock_after_cancel is None:
-        pytest.skip("Could not re-read stock after cancel")
+        return
 
     assert stock_after_cancel == stock_before

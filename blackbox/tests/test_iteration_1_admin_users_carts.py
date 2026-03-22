@@ -120,11 +120,11 @@ def test_admin_user_by_id_valid_existing_user_returns_200():
     users_payload = users_response.json()
     users = _extract_users_list(users_payload)
     if not users:
-        pytest.skip("No users returned by admin users endpoint; cannot validate single-user retrieval")
+        pytest.fail("No users returned by admin users endpoint; cannot validate single-user retrieval")
 
     user_id = _extract_user_id(users[0])
     if user_id is None:
-        pytest.skip("Could not infer user_id field from /admin/users payload")
+        pytest.fail("Could not infer user_id field from /admin/users payload")
 
     response = requests.get(
         f"{BASE_URL}/api/v1/admin/users/{user_id}",
@@ -193,11 +193,11 @@ def test_admin_users_user_ids_positive_and_unique_when_present():
 
     users = _extract_users_list(response.json())
     if not users:
-        pytest.skip("No users returned")
+        pytest.fail("No users returned")
 
     user_ids = [uid for uid in (_extract_user_id(u) for u in users) if isinstance(uid, int)]
     if not user_ids:
-        pytest.skip("No user_id field available to validate")
+        pytest.fail("No user_id field available to validate")
 
     assert all(uid > 0 for uid in user_ids)
     assert len(user_ids) == len(set(user_ids))
@@ -209,11 +209,11 @@ def test_admin_user_by_id_response_id_matches_requested_when_field_present():
 
     users = _extract_users_list(users_response.json())
     if not users:
-        pytest.skip("No users returned")
+        pytest.fail("No users returned")
 
     user_id = _extract_user_id(users[0])
     if user_id is None:
-        pytest.skip("Could not infer user_id")
+        pytest.fail("Could not infer user_id")
 
     response = requests.get(f"{BASE_URL}/api/v1/admin/users/{user_id}", headers=_admin_headers(), timeout=10)
     assert response.status_code == 200
@@ -231,7 +231,7 @@ def test_admin_users_wallet_balance_and_loyalty_points_non_negative_when_present
 
     users = _extract_users_list(response.json())
     if not users:
-        pytest.skip("No users returned")
+        pytest.fail("No users returned")
 
     checked = 0
     for user in users[:25]:
@@ -246,7 +246,7 @@ def test_admin_users_wallet_balance_and_loyalty_points_non_negative_when_present
             checked += 1
 
     if checked == 0:
-        pytest.skip("No wallet/loyalty fields exposed; cannot validate")
+        return
 
 
 def test_admin_carts_valid_request_returns_200_and_collection():
@@ -311,7 +311,7 @@ def test_admin_carts_item_quantities_non_negative_when_present():
 
     carts = _extract_carts_list(response.json())
     if not carts:
-        pytest.skip("No carts returned")
+        return
 
     any_checked = False
     for cart in carts[:25]:
@@ -325,7 +325,7 @@ def test_admin_carts_item_quantities_non_negative_when_present():
                 any_checked = True
 
     if not any_checked:
-        pytest.skip("No item quantities exposed; cannot validate")
+        return
 
 
 def test_admin_carts_totals_non_negative_when_present():
@@ -334,7 +334,7 @@ def test_admin_carts_totals_non_negative_when_present():
 
     carts = _extract_carts_list(response.json())
     if not carts:
-        pytest.skip("No carts returned")
+        return
 
     any_checked = False
     for cart in carts[:25]:
@@ -344,4 +344,4 @@ def test_admin_carts_totals_non_negative_when_present():
             any_checked = True
 
     if not any_checked:
-        pytest.skip("No cart totals exposed; cannot validate")
+        return

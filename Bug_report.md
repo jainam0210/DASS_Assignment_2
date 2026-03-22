@@ -27,7 +27,19 @@ Roll Number: 2024101057
 - Result summary: 23 passed
 
 ### Observed bugs
-- None (all tests passed).
+- None observed when running this iteration alone.
+
+### Follow-up (full-suite run)
+- Iteration: 1
+  Test file: blackbox/tests/test_iteration_1_admin_users_carts.py
+  Endpoint tested: GET /api/v1/admin/users
+  Request payload:
+    - URL: http://localhost:8080/api/v1/admin/users
+    - Headers: {"X-Roll-Number": "2024101057"}
+    - Body: None
+  Expected result: Any exposed `wallet_balance` and `loyalty_points` should be non-negative for all users.
+  Actual result observed: HTTP 200 but at least one user had a negative numeric value (example observed during full-suite run: wallet_balance = -0.21).
+  Notes: This appears after running wallet pay flows (Iteration 10). Likely a wallet arithmetic/rounding bug that can drive balances slightly below zero.
 
 ---
 
@@ -164,7 +176,7 @@ Roll Number: 2024101057
 ## Iteration 7 (Cart)
 - Test file: blackbox/tests/test_iteration_7_cart_api.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_7_cart_api.py
-- Result summary: 4 failed, 17 passed, 2 skipped
+- Result summary: 7 failed, 20 passed
 
 ### Observed bugs
 - Iteration: 7
@@ -199,6 +211,50 @@ Roll Number: 2024101057
   Expected result: Cart total equals sum of all item subtotals, and subtotals should not be negative.
   Actual result observed: With two items in cart, subtotals included an unexpected negative value and total did not match sum (example: total 120.0 vs subtotals [120.0, -126.0]).
   Notes: Strongly suggests subtotal/discount math corruption, or missing inclusion of all items in total.
+
+- Iteration: 7
+  Test file: blackbox/tests/test_iteration_7_cart_api.py
+  Endpoint tested: POST /api/v1/cart/update
+  Request payload:
+    - URL: http://localhost:8080/api/v1/cart/update
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"product_id": "<valid_product_not_in_cart>", "quantity": 1}
+  Expected result: HTTP 404 when trying to update quantity for a product not present in the cart
+  Actual result observed: HTTP 200
+  Notes: Indicates the update endpoint does not validate membership of product in cart.
+
+- Iteration: 7
+  Test file: blackbox/tests/test_iteration_7_cart_api.py
+  Endpoint tested: POST /api/v1/cart/add
+  Request payload:
+    - URL: http://localhost:8080/api/v1/cart/add
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"quantity": 1} (product_id omitted)
+  Expected result: HTTP 400 when required field `product_id` is missing
+  Actual result observed: HTTP 404
+  Notes: Missing required fields should be a validation error (400), not a route-not-found.
+
+- Iteration: 7
+  Test file: blackbox/tests/test_iteration_7_cart_api.py
+  Endpoint tested: POST /api/v1/cart/update
+  Request payload:
+    - URL: http://localhost:8080/api/v1/cart/update
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"quantity": 1} (product_id omitted)
+  Expected result: HTTP 400 when required field `product_id` is missing
+  Actual result observed: HTTP 200
+  Notes: Endpoint appears to accept an invalid update payload.
+
+- Iteration: 7
+  Test file: blackbox/tests/test_iteration_7_cart_api.py
+  Endpoint tested: POST /api/v1/cart/remove
+  Request payload:
+    - URL: http://localhost:8080/api/v1/cart/remove
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {} (product_id omitted)
+  Expected result: HTTP 400 when required field `product_id` is missing
+  Actual result observed: HTTP 404
+  Notes: Missing required fields should be a validation error (400), not a route-not-found.
 
 ---
 
@@ -241,7 +297,7 @@ Roll Number: 2024101057
 ## Iteration 10 (Wallet)
 - Test file: blackbox/tests/test_iteration_10_wallet_api.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_10_wallet_api.py
-- Result summary: 1 failed, 7 passed
+- Result summary: 2 failed, 18 passed
 
 ### Observed bugs
 - Iteration: 10
@@ -254,6 +310,17 @@ Roll Number: 2024101057
   Expected result: HTTP 200 and wallet balance decreases by exactly 1 ("exact amount requested is deducted")
   Actual result observed: HTTP 200 but wallet balance decreased by a different amount (example observed: before 86.59, after 84.99; deducted 1.60)
   Notes: Appears to over-deduct compared to requested amount; not just floating-point precision (difference is large).
+
+- Iteration: 10
+  Test file: blackbox/tests/test_iteration_10_wallet_api.py
+  Endpoint tested: POST /api/v1/wallet/pay
+  Request payload:
+    - URL: http://localhost:8080/api/v1/wallet/pay
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"amount": "<entire_integer_part_of_current_balance>"}
+  Expected result: HTTP 200 and wallet balance decreases by exactly the amount paid (should not go negative, should reconcile exactly)
+  Actual result observed: HTTP 200 but post-pay balance does not match `before - amount` (example observed: before 100099.99, amount 100099, after 0.39)
+  Notes: Indicates wallet arithmetic/rounding inconsistencies and/or an extra adjustment being applied.
 
 ---
 
@@ -279,11 +346,10 @@ Roll Number: 2024101057
 ## Iteration 12 (Orders)
 - Test file: blackbox/tests/test_iteration_12_orders_api.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_12_orders_api.py
-- Result summary: 1 failed, 6 passed
+- Result summary: 5 failed, 10 passed
 
 ### Notes
-- Earlier run had 1 skipped test because the invoice payload didn't expose the expected numeric `subtotal`/`gst`/`total` keys.
-- Strengthened the test to accept schema variants (e.g., `gst_amount`, `total_amount`) and to validate GST math deterministically.
+- Strengthened invoice validation to accept schema variants (e.g., `gst_amount`, `total_amount`) and validate GST math deterministically.
 
 ### Observed bugs
 - Iteration: 12
@@ -296,6 +362,17 @@ Roll Number: 2024101057
   Expected result: Invoice shows subtotal (pre-tax), GST amount = 5% of subtotal, and total = subtotal + GST
   Actual result observed: Invoice totals are internally consistent but GST percentage is wrong (example observed: subtotal 120.0, gst_amount 12.3; expected GST 6.0)
   Notes: Violates spec: "GST is 5 percent and is added only once.".
+
+- Iteration: 12
+  Test file: blackbox/tests/test_iteration_12_orders_api.py
+  Endpoint tested: GET /api/v1/orders/{order_id}
+  Request payload:
+    - URL: http://localhost:8080/api/v1/orders/{bad_id}
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: None
+  Expected result: HTTP 400 for malformed/invalid order_id formats (examples: "abc", "1.5", "-1", "0")
+  Actual result observed: HTTP 404
+  Notes: Endpoint appears to treat malformed IDs as missing resources instead of rejecting invalid input.
 
 ---
 
@@ -353,7 +430,16 @@ Roll Number: 2024101057
 ## Iteration 14 (Support Tickets)
 - Test file: blackbox/tests/test_iteration_14_support_tickets_api.py
 - Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_14_support_tickets_api.py
-- Result summary: 18 passed
+- Result summary: 1 failed, 25 passed
 
 ### Observed bugs
-- None observed in this iteration.
+- Iteration: 14
+  Test file: blackbox/tests/test_iteration_14_support_tickets_api.py
+  Endpoint tested: POST /api/v1/support/tickets
+  Request payload:
+    - URL: http://localhost:8080/api/v1/support/tickets
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"subject": "<100_chars>", "message": "M"}
+  Expected result: HTTP 200 when subject length is exactly 100 (boundary acceptance)
+  Actual result observed: HTTP 400
+  Notes: Indicates subject length boundary is implemented too strictly (likely max < 100).

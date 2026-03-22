@@ -49,11 +49,11 @@ def _get_existing_user_id():
 
     users = _extract_users_list(response.json())
     if not users:
-        pytest.skip("No users available to test user-scoped endpoints")
+        pytest.fail("No users available to test user-scoped endpoints")
 
     user_id = _extract_user_id(users[0])
     if user_id is None:
-        pytest.skip("Could not infer user_id from admin users payload")
+        pytest.fail("Could not infer user_id from admin users payload")
 
     return user_id
 
@@ -320,8 +320,7 @@ def test_support_update_status_allows_only_forward_transitions_when_ticket_avail
     subject = f"Subject {uuid.uuid4().hex[:8]}"
     message = "Valid message"
     created = _create_ticket(user_id, subject, message)
-    if created.status_code != 200:
-        pytest.skip("Could not create ticket to test status transitions")
+    assert created.status_code == 200
 
     created_payload = created.json()
     ticket_id = _extract_ticket_id(created_payload) or _extract_ticket_id(created_payload.get("ticket", {}))
@@ -330,12 +329,10 @@ def test_support_update_status_allows_only_forward_transitions_when_ticket_avail
         listed = _list_tickets(user_id)
         assert listed.status_code == 200
         tickets = _extract_list(listed.json(), keys=("tickets",))
-        if not tickets:
-            pytest.skip("Could not infer ticket_id from create/list responses")
+        assert tickets, "Could not infer ticket_id from create/list responses"
         ticket_id = _extract_ticket_id(tickets[-1])
 
-    if ticket_id is None:
-        pytest.skip("Could not infer ticket_id")
+    assert ticket_id is not None, "Could not infer ticket_id"
 
     to_in_progress = _update_ticket_status(user_id, ticket_id, "IN_PROGRESS")
     assert to_in_progress.status_code == 200
@@ -485,3 +482,41 @@ def test_support_update_ticket_status_wrong_type_returns_400():
     )
 
     assert response.status_code == 400
+
+
+def test_support_create_ticket_subject_length_100_accepted_and_preserved_via_list():
+    user_id = _get_existing_user_id()
+
+    subject = ("S" * 100) + f"-{uuid.uuid4().hex[:6]}"
+    message = "M"
+    created = _create_ticket(user_id, subject, message)
+    assert created.status_code == 200
+
+    listed = _list_tickets(user_id)
+    assert listed.status_code == 200
+    tickets = _extract_tickets_list(listed.json())
+    assert isinstance(tickets, list)
+
+    matching = [t for t in tickets if _extract_subject(t) == subject]
+    assert matching, "Created ticket not found in ticket list"
+    stored_message = _extract_message(matching[-1])
+    if stored_message is not None:
+        assert stored_message == message
+
+
+def test_admin_tickets_endpoint_includes_created_ticket_when_available():
+    user_id = _get_existing_user_id()
+
+    subject = f"AdminCheck {uuid.uuid4().hex[:10]}"
+    created = _create_ticket(user_id, subject, "Valid message")
+    assert created.status_code == 200
+
+    admin_list = requests.get(f"{BASE_URL}/api/v1/admin/tickets", headers=_admin_headers(), timeout=10)
+    assert admin_list.status_code == 200
+    tickets = _extract_list(admin_list.json(), keys=("tickets",))
+    assert isinstance(tickets, list)
+
+    # Admin listing should show the created ticket (by subject) if subjects are exposed.
+    subjects = [_extract_subject(t) for t in tickets]
+    if any(s is not None for s in subjects):
+        assert subject in subjects

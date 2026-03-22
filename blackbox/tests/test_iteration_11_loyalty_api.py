@@ -47,11 +47,11 @@ def _get_existing_user_id():
 
     users = _extract_users_list(response.json())
     if not users:
-        pytest.skip("No users available to test user-scoped endpoints")
+        pytest.fail("No users available to test user-scoped endpoints")
 
     user_id = _extract_user_id(users[0])
     if user_id is None:
-        pytest.skip("Could not infer user_id from admin users payload")
+        pytest.fail("Could not infer user_id from admin users payload")
 
     return user_id
 
@@ -81,7 +81,7 @@ def _get_points(user_id):
         assert admin.status_code == 200
         points = _extract_points(admin.json())
     if points is None:
-        pytest.skip("Could not infer loyalty points from payload")
+        pytest.fail("Could not infer loyalty points from payload")
     return points
 
 
@@ -177,7 +177,10 @@ def test_loyalty_redeem_valid_decreases_points_exactly_when_points_available():
 
     points = _get_points(user_id)
     if points < 1:
-        pytest.skip("User has 0 points; cannot validate redeem success")
+        # Deterministic behavior per spec: if you don't have enough points, redeem must be rejected.
+        rejected = _redeem(user_id, 1)
+        assert rejected.status_code == 400
+        return
 
     before = points
     response = _redeem(user_id, 1)

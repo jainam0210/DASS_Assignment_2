@@ -41,11 +41,11 @@ def _get_existing_user_id():
 
     users = _extract_users_list(response.json())
     if not users:
-        pytest.skip("No users available to test user-scoped endpoints")
+        pytest.fail("No users available to test user-scoped endpoints")
 
     user_id = _extract_user_id(users[0])
     if user_id is None:
-        pytest.skip("Could not infer user_id from admin users payload")
+        pytest.fail("Could not infer user_id from admin users payload")
 
     return user_id
 
@@ -173,8 +173,7 @@ def test_addresses_put_update_street_returns_updated_data():
 
     created_payload = created.json()
     address_id = _extract_address_id(created_payload) or _extract_address_id(created_payload.get("address", {}))
-    if address_id is None:
-        pytest.skip("Could not infer address_id from POST /addresses response")
+    assert address_id is not None, "Could not infer address_id from POST /addresses response"
 
     new_street = f"Updated Street {uuid.uuid4().hex[:8]} 12345"
     response = requests.put(
@@ -211,8 +210,7 @@ def test_addresses_put_attempt_to_change_immutable_fields_rejected(payload):
 
     created_payload = created.json()
     address_id = _extract_address_id(created_payload) or _extract_address_id(created_payload.get("address", {}))
-    if address_id is None:
-        pytest.skip("Could not infer address_id from POST /addresses response")
+    assert address_id is not None, "Could not infer address_id from POST /addresses response"
 
     response = requests.put(
         f"{BASE_URL}/api/v1/addresses/{address_id}",
@@ -257,8 +255,7 @@ def test_addresses_delete_existing_address_succeeds():
 
     created_payload = created.json()
     address_id = _extract_address_id(created_payload) or _extract_address_id(created_payload.get("address", {}))
-    if address_id is None:
-        pytest.skip("Could not infer address_id from POST /addresses response")
+    assert address_id is not None, "Could not infer address_id from POST /addresses response"
 
     response = requests.delete(
         f"{BASE_URL}/api/v1/addresses/{address_id}",
@@ -306,8 +303,7 @@ def test_addresses_put_is_default_wrong_type_rejected():
     assert created.status_code in (200, 201)
     created_payload = created.json()
     address_id = _extract_address_id(created_payload) or _extract_address_id(created_payload.get("address", {}))
-    if address_id is None:
-        pytest.skip("Could not infer address_id from POST /addresses response")
+    assert address_id is not None, "Could not infer address_id from POST /addresses response"
 
     response = requests.put(
         f"{BASE_URL}/api/v1/addresses/{address_id}",
@@ -338,8 +334,7 @@ def test_addresses_put_missing_json_body_rejected():
     assert created.status_code in (200, 201)
     created_payload = created.json()
     address_id = _extract_address_id(created_payload) or _extract_address_id(created_payload.get("address", {}))
-    if address_id is None:
-        pytest.skip("Could not infer address_id from POST /addresses response")
+    assert address_id is not None, "Could not infer address_id from POST /addresses response"
 
     response = requests.put(
         f"{BASE_URL}/api/v1/addresses/{address_id}",
@@ -357,21 +352,18 @@ def test_addresses_default_uniqueness_enforced_when_creating_multiple_defaults()
     assert first.status_code in (200, 201)
     first_payload = first.json()
     first_id = _extract_address_id(first_payload) or _extract_address_id(first_payload.get("address", {}))
-    if first_id is None:
-        pytest.skip("Could not infer first address_id from POST /addresses response")
+    assert first_id is not None, "Could not infer first address_id from POST /addresses response"
 
     second = _post_address(user_id, _make_valid_address_payload(is_default=True))
     assert second.status_code in (200, 201)
     second_payload = second.json()
     second_id = _extract_address_id(second_payload) or _extract_address_id(second_payload.get("address", {}))
-    if second_id is None:
-        pytest.skip("Could not infer second address_id from POST /addresses response")
+    assert second_id is not None, "Could not infer second address_id from POST /addresses response"
 
     response = requests.get(f"{BASE_URL}/api/v1/addresses", headers=_user_headers(user_id), timeout=10)
     assert response.status_code == 200
     addresses = _extract_addresses_list(response.json())
-    if not addresses:
-        pytest.skip("GET /addresses did not return a list; cannot validate default uniqueness")
+    assert addresses, "GET /addresses did not return a list; cannot validate default uniqueness"
 
     defaults = [a for a in addresses if _extract_is_default(a) is True]
     assert len(defaults) <= 1
