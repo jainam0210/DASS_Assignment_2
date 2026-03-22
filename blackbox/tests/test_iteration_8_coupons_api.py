@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import datetime, timezone
+import math
 
 import pytest
 import requests
@@ -79,7 +80,9 @@ def _parse_datetime_maybe(value):
         "%Y-%m-%d",
     ):
         try:
-            return datetime.strptime(value, fmt)
+            dt = datetime.strptime(value, fmt)
+            # Treat parsed datetimes as UTC for comparisons.
+            return dt.replace(tzinfo=timezone.utc)
         except ValueError:
             continue
     return None
@@ -91,12 +94,146 @@ def _is_expired(coupon_obj):
     for key in ("expires_at", "expiry", "expiresOn", "expiry_date"):
         dt = _parse_datetime_maybe(coupon_obj.get(key))
         if dt is not None:
-            return dt < datetime.utcnow()
+            return dt < datetime.now(timezone.utc)
     # Some APIs expose an explicit boolean.
     value = coupon_obj.get("is_expired")
     if isinstance(value, bool):
         return value
     return None
+
+
+def _get_non_expired_active_coupons():
+    coupons = _get_any_coupon_from_admin()
+    now = datetime.now(timezone.utc)
+    candidates = []
+    for c in coupons:
+        if not isinstance(c, dict):
+            continue
+        if c.get("is_active") is False:
+            continue
+        expiry = _parse_datetime_maybe(c.get("expiry_date"))
+        if expiry is not None and expiry <= now:
+            continue
+        # If expiry is missing/unknown, still allow it but it may fail later.
+        candidates.append(c)
+    return candidates
+
+
+def _get_coupon_min_cart_value(coupon_obj):
+    if not isinstance(coupon_obj, dict):
+        return None
+    value = coupon_obj.get("min_cart_value")
+    if isinstance(value, (int, float)):
+        return float(value)
+    return None
+
+
+def _extract_product_price(prod_obj):
+    if not isinstance(prod_obj, dict):
+        return None
+    value = prod_obj.get("price")
+    if isinstance(value, (int, float)) and value > 0:
+        return float(value)
+    return None
+
+
+def _extract_product_stock(prod_obj):
+    if not isinstance(prod_obj, dict):
+        return None
+    value = prod_obj.get("stock", prod_obj.get("quantity"))
+    if isinstance(value, int):
+        return value
+    return None
+
+
+def _extract_product_id(prod_obj):
+    if not isinstance(prod_obj, dict):
+        return None
+    pid = prod_obj.get("product_id", prod_obj.get("id"))
+    if isinstance(pid, int) and pid > 0:
+        return pid
+    return None
+
+
+def _get_products_for_cart_building():
+    response = requests.get(f"{BASE_URL}/api/v1/admin/products", headers=_admin_headers(), timeout=10)
+    assert response.status_code == 200
+    products = _extract_list(response.json(), keys=("products",))
+    if not products:
+        pytest.skip("No products available to build a cart")
+
+    out = []
+    for prod in products:
+        if not isinstance(prod, dict):
+            continue
+        active = prod.get("is_active", prod.get("active"))
+        if isinstance(active, bool) and not active:
+            continue
+        pid = _extract_product_id(prod)
+        price = _extract_product_price(prod)
+        stock = _extract_product_stock(prod)
+        if pid is None or price is None:
+            continue
+        if isinstance(stock, int) and stock < 1:
+            continue
+        out.append((pid, price, stock))
+
+    if not out:
+        pytest.skip("No in-stock active products with price found")
+    # Prefer higher priced items so we can reach min_cart_value with fewer adds.
+    out.sort(key=lambda t: t[1], reverse=True)
+    return out
+
+
+def _cart_add(user_id, product_id, quantity):
+    return requests.post(
+        f"{BASE_URL}/api/v1/cart/add",
+        headers=_user_headers(user_id),
+        json={"product_id": product_id, "quantity": quantity},
+        timeout=10,
+    )
+
+
+def _build_cart_to_reach_subtotal_at_least(user_id, target_subtotal):
+    if target_subtotal is None or target_subtotal <= 0:
+        pytest.skip("Invalid target subtotal for cart build")
+
+    products = _get_products_for_cart_building()
+    _cart_clear(user_id)
+
+    built_subtotal = 0.0
+    for pid, price, stock in products:
+        if built_subtotal >= target_subtotal:
+            break
+        remaining = target_subtotal - built_subtotal
+        qty = max(1, int(math.ceil(remaining / price)))
+        if isinstance(stock, int):
+            qty = min(qty, stock)
+        if qty < 1:
+            continue
+        resp = _cart_add(user_id, pid, qty)
+        assert resp.status_code in (200, 201)
+        built_subtotal += float(qty) * float(price)
+
+    if built_subtotal < target_subtotal:
+        pytest.skip("Unable to build a cart meeting min_cart_value with available stock")
+
+    return built_subtotal
+
+
+def _compute_expected_discount(subtotal, discount_type, discount_value, max_discount):
+    if discount_type == "FIXED":
+        discount = float(discount_value)
+    elif discount_type == "PERCENT":
+        discount = float(subtotal) * float(discount_value) / 100.0
+    else:
+        pytest.skip(f"Unknown discount_type: {discount_type!r}")
+
+    if isinstance(max_discount, (int, float)):
+        discount = min(discount, float(max_discount))
+    # Discount should never exceed subtotal.
+    discount = min(discount, float(subtotal))
+    return discount
 
 
 def _get_any_coupon_from_admin():
@@ -230,13 +367,21 @@ def test_coupon_apply_expired_coupon_rejected_when_expired_coupon_available():
 
 def test_coupon_apply_then_remove_succeeds_when_valid_coupon_available():
     user_id = _get_existing_user_id()
-    _cart_add_one_item(user_id)
+    coupons = _get_non_expired_active_coupons()
+    if not coupons:
+        pytest.skip("No active, non-expired coupons available")
 
-    # Prefer a coupon explicitly marked as not expired; otherwise, fall back to any coupon.
-    try:
-        code, _ = _select_coupon(lambda c: _is_expired(c) is False)
-    except pytest.skip.Exception:
-        code, _ = _select_coupon(lambda c: True)
+    # Choose the easiest-to-apply coupon (smallest min_cart_value).
+    coupons_with_min = [c for c in coupons if _get_coupon_min_cart_value(c) is not None]
+    if not coupons_with_min:
+        pytest.skip("No coupon exposed min_cart_value; cannot deterministically build eligible cart")
+    coupon_obj = min(coupons_with_min, key=lambda c: _get_coupon_min_cart_value(c))
+    code = _extract_coupon_code(coupon_obj)
+    assert code
+
+    min_cart_value = _get_coupon_min_cart_value(coupon_obj)
+    assert min_cart_value is not None
+    _build_cart_to_reach_subtotal_at_least(user_id, min_cart_value)
 
     apply_resp = requests.post(
         f"{BASE_URL}/api/v1/coupon/apply",
@@ -245,9 +390,7 @@ def test_coupon_apply_then_remove_succeeds_when_valid_coupon_available():
         timeout=10,
     )
 
-    # Depending on coupon rules (min cart value, cap, etc.), apply might be 200 or 400.
-    if apply_resp.status_code != 200:
-        pytest.skip("No applicable (valid + meets cart constraints) coupon found for apply success")
+    assert apply_resp.status_code == 200
 
     remove_resp = requests.post(
         f"{BASE_URL}/api/v1/coupon/remove",
@@ -257,3 +400,78 @@ def test_coupon_apply_then_remove_succeeds_when_valid_coupon_available():
     )
 
     assert remove_resp.status_code in (200, 204)
+
+
+@pytest.mark.parametrize("discount_type", ["FIXED", "PERCENT"])
+def test_coupon_discount_calculation_matches_spec_when_applicable(discount_type):
+    user_id = _get_existing_user_id()
+    coupons = [c for c in _get_non_expired_active_coupons() if c.get("discount_type") == discount_type]
+    if not coupons:
+        pytest.skip(f"No active, non-expired {discount_type} coupons available")
+
+    coupons_with_min = [c for c in coupons if _get_coupon_min_cart_value(c) is not None]
+    if not coupons_with_min:
+        pytest.skip("No coupon exposed min_cart_value; cannot deterministically build eligible cart")
+
+    coupon_obj = min(coupons_with_min, key=lambda c: _get_coupon_min_cart_value(c))
+    code = _extract_coupon_code(coupon_obj)
+    assert code
+
+    min_cart_value = _get_coupon_min_cart_value(coupon_obj)
+    subtotal = _build_cart_to_reach_subtotal_at_least(user_id, min_cart_value)
+
+    apply_resp = requests.post(
+        f"{BASE_URL}/api/v1/coupon/apply",
+        headers=_user_headers(user_id),
+        json={"coupon_code": code},
+        timeout=10,
+    )
+    assert apply_resp.status_code == 200
+
+    payload = apply_resp.json()
+    assert isinstance(payload, dict)
+    assert "discount" in payload
+    assert "new_total" in payload
+
+    expected_discount = _compute_expected_discount(
+        subtotal=subtotal,
+        discount_type=coupon_obj.get("discount_type"),
+        discount_value=coupon_obj.get("discount_value"),
+        max_discount=coupon_obj.get("max_discount"),
+    )
+    expected_new_total = float(subtotal) - float(expected_discount)
+
+    assert float(payload["discount"]) == pytest.approx(float(expected_discount), abs=0.01)
+    assert float(payload["new_total"]) == pytest.approx(float(expected_new_total), abs=0.01)
+
+    remove_resp = requests.post(
+        f"{BASE_URL}/api/v1/coupon/remove",
+        headers=_user_headers(user_id),
+        json={},
+        timeout=10,
+    )
+    assert remove_resp.status_code in (200, 204)
+
+
+def test_coupon_min_cart_value_enforced_for_non_expired_coupon():
+    user_id = _get_existing_user_id()
+    coupons = [c for c in _get_non_expired_active_coupons() if _get_coupon_min_cart_value(c) is not None]
+    if not coupons:
+        pytest.skip("No active, non-expired coupons with min_cart_value available")
+
+    coupon_obj = max(coupons, key=lambda c: _get_coupon_min_cart_value(c))
+    code = _extract_coupon_code(coupon_obj)
+    assert code
+
+    min_cart_value = _get_coupon_min_cart_value(coupon_obj)
+    assert min_cart_value is not None
+
+    # Build a cart deliberately BELOW the min cart value (empty cart should always be below).
+    _cart_clear(user_id)
+    resp = requests.post(
+        f"{BASE_URL}/api/v1/coupon/apply",
+        headers=_user_headers(user_id),
+        json={"coupon_code": code},
+        timeout=10,
+    )
+    assert resp.status_code == 400
