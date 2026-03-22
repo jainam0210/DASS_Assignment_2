@@ -182,3 +182,28 @@ Updated `net_worth()` to return `balance + sum(property.price for property in se
 **Time Taken:** 15 minutes
 
 ---
+
+## Error 7: Game.find_winner() Picks Lowest Net Worth Player (Line 362 in game.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/game.py`
+**Lines Modified:** 362
+
+### Test Cases Added:
+39. `test_game_find_winner_empty_players_returns_none()` - Added to cover the branch where the player list is empty.
+40. `test_game_find_winner_returns_highest_net_worth_player()` - **[FAILING TEST]** Regression: ensures `find_winner()` returns the player with the highest net worth.
+
+### Error Discovery:
+`test_game_find_winner_returns_highest_net_worth_player()` failed because the game selected the player with the smaller net worth when two players had different property holdings.
+
+### Root Cause:
+In `game.py`, `find_winner()` used `min(self.players, key=lambda p: p.net_worth())` even though the docstring states it should return the highest net worth player.
+
+### Fix Applied:
+Replaced `min(...)` with `max(...)` so the winner is correctly determined by maximum net worth.
+
+**Impact:** The game could declare the wrong winner at the end of a match and mis-rank standings that rely on `find_winner()`.
+
+**Time Taken:** 13 minutes
+
+---

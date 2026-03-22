@@ -2,6 +2,7 @@
 import pytest
 from moneypoly.bank import Bank
 from moneypoly.dice import Dice
+from moneypoly.game import Game
 from moneypoly.player import Player
 from moneypoly.property import Property, PropertyGroup
 from moneypoly.config import (
@@ -429,3 +430,29 @@ def test_bank_give_loan_non_positive_does_nothing():
     assert player.balance == 100
     assert bank.loan_count() == 0
     assert bank.total_loans_issued() == 0
+
+
+# ============================================================================
+# GAME TESTS
+# ============================================================================
+
+
+def test_game_find_winner_empty_players_returns_none():
+    """Test find_winner() returns None when game has no players."""
+    game = Game(["A", "B"])
+    game.players = []
+    assert game.find_winner() is None
+
+
+def test_game_find_winner_returns_highest_net_worth_player():
+    """Regression: find_winner() must return the highest net worth player."""
+    game = Game(["Low", "High"])
+    low = game.players[0]
+    high = game.players[1]
+
+    low.balance = 100
+    high.balance = 100
+    low.properties = [Property("Cheap", 1, 50, 2)]
+    high.properties = [Property("Expensive", 2, 500, 20)]
+
+    assert game.find_winner() == high
