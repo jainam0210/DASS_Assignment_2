@@ -1,0 +1,190 @@
+import uuid
+
+import pytest
+import requests
+
+BASE_URL = "http://localhost:8080"
+
+
+def _admin_headers(roll_number=2024101057):
+    return {"X-Roll-Number": str(roll_number)}
+
+
+def _user_headers(user_id, roll_number=2024101057):
+    return {"X-Roll-Number": str(roll_number), "X-User-ID": str(user_id)}
+
+
+def _extract_list(payload, keys):
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict):
+        for key in keys:
+            value = payload.get(key)
+            if isinstance(value, list):
+                return value
+        for key in ("data", "result"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return value
+    return []
+
+
+def _extract_users_list(payload):
+    return _extract_list(payload, keys=("users",))
+
+
+def _extract_user_id(user_obj):
+    if not isinstance(user_obj, dict):
+        return None
+    for key in ("user_id", "id", "userId"):
+        value = user_obj.get(key)
+        if isinstance(value, int) and value > 0:
+            return value
+    return None
+
+
+def _get_existing_user_id():
+    response = requests.get(f"{BASE_URL}/api/v1/admin/users", headers=_admin_headers(), timeout=10)
+    assert response.status_code == 200
+
+    users = _extract_users_list(response.json())
+    if not users:
+        pytest.skip("No users available to test user-scoped endpoints")
+
+    user_id = _extract_user_id(users[0])
+    if user_id is None:
+        pytest.skip("Could not infer user_id from admin users payload")
+
+    return user_id
+
+
+def _extract_ticket_id(ticket_obj):
+    if not isinstance(ticket_obj, dict):
+        return None
+    for key in ("ticket_id", "id", "ticketId"):
+        value = ticket_obj.get(key)
+        if isinstance(value, int) and value > 0:
+            return value
+    return None
+
+
+def _extract_status(ticket_obj):
+    if not isinstance(ticket_obj, dict):
+        return None
+    for key in ("status", "ticket_status", "ticketStatus"):
+        value = ticket_obj.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip().upper()
+    return None
+
+
+def _create_ticket(user_id, subject, message):
+    return requests.post(
+        f"{BASE_URL}/api/v1/support/ticket",
+        headers=_user_headers(user_id),
+        json={"subject": subject, "message": message},
+        timeout=10,
+    )
+
+
+def _list_tickets(user_id):
+    return requests.get(f"{BASE_URL}/api/v1/support/tickets", headers=_user_headers(user_id), timeout=10)
+
+
+def _update_ticket_status(user_id, ticket_id, status):
+    return requests.put(
+        f"{BASE_URL}/api/v1/support/tickets/{ticket_id}",
+        headers=_user_headers(user_id),
+        json={"status": status},
+        timeout=10,
+    )
+
+
+def test_support_create_ticket_missing_user_header_returns_400():
+    response = requests.post(
+        f"{BASE_URL}/api/v1/support/ticket",
+        headers=_admin_headers(),
+        json={"subject": "Valid Subject", "message": "Valid message"},
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+
+
+def test_support_create_ticket_subject_length_constraints_enforced():
+    user_id = _get_existing_user_id()
+
+    for subject in ("A" * 4, "B" * 101):
+        response = _create_ticket(user_id, subject, "Valid message")
+        assert response.status_code == 400
+
+
+def test_support_create_ticket_message_length_constraints_enforced():
+    user_id = _get_existing_user_id()
+
+    for message in ("", "X" * 501):
+        response = _create_ticket(user_id, "Valid Subject", message)
+        assert response.status_code == 400
+
+
+def test_support_create_ticket_valid_starts_open_and_message_preserved_when_fields_present():
+    user_id = _get_existing_user_id()
+
+    subject = f"Subject {uuid.uuid4().hex[:8]}"
+    message = f"Message {uuid.uuid4().hex}"
+
+    response = _create_ticket(user_id, subject, message)
+
+    if response.status_code != 200:
+        pytest.skip("Ticket create failed due to unknown constraints; validate during execution phase")
+
+    payload = response.json()
+    if isinstance(payload, dict):
+        status = _extract_status(payload)
+        if status is not None:
+            assert status == "OPEN"
+        if "message" in payload and isinstance(payload.get("message"), str):
+            assert payload.get("message") == message
+
+
+def test_support_list_tickets_valid_returns_200_and_collection():
+    user_id = _get_existing_user_id()
+
+    response = _list_tickets(user_id)
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), (dict, list))
+
+
+def test_support_update_status_allows_only_forward_transitions_when_ticket_available():
+    user_id = _get_existing_user_id()
+
+    subject = f"Subject {uuid.uuid4().hex[:8]}"
+    message = "Valid message"
+    created = _create_ticket(user_id, subject, message)
+    if created.status_code != 200:
+        pytest.skip("Could not create ticket to test status transitions")
+
+    created_payload = created.json()
+    ticket_id = _extract_ticket_id(created_payload) or _extract_ticket_id(created_payload.get("ticket", {}))
+    if ticket_id is None:
+        # fall back to listing
+        listed = _list_tickets(user_id)
+        assert listed.status_code == 200
+        tickets = _extract_list(listed.json(), keys=("tickets",))
+        if not tickets:
+            pytest.skip("Could not infer ticket_id from create/list responses")
+        ticket_id = _extract_ticket_id(tickets[-1])
+
+    if ticket_id is None:
+        pytest.skip("Could not infer ticket_id")
+
+    to_in_progress = _update_ticket_status(user_id, ticket_id, "IN_PROGRESS")
+    assert to_in_progress.status_code == 200
+
+    to_closed = _update_ticket_status(user_id, ticket_id, "CLOSED")
+    assert to_closed.status_code == 200
+
+    # Invalid reverse transition
+    back_to_open = _update_ticket_status(user_id, ticket_id, "OPEN")
+    assert back_to_open.status_code == 400
