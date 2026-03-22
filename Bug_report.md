@@ -153,11 +153,18 @@ Roll Number: 2024101057
 
 ## Iteration 8 (Coupons apply/remove)
 - Test file: blackbox/tests/test_iteration_8_coupons_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_8_coupons_api.py
+- Result summary: 9 passed
+
+### Notes / Follow-up validation
+- Earlier run had 1 skipped test due to test-data constraints (no coupon found that both met cart constraints and returned 200 for apply). This was not treated as a product bug.
+- Strengthened tests to make coupon validation deterministic and conclusive by:
+  - Building a cart that meets the chosen coupon's `min_cart_value`.
+  - Verifying discount calculation for `FIXED` and `PERCENT` coupons, including `max_discount` cap.
+  - Verifying `min_cart_value` enforcement (apply must fail when below minimum).
 
 ### Observed bugs
-- Not executed yet.
+- None (all executed tests passed).
 
 ---
 
