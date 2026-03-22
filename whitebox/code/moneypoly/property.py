@@ -1,9 +1,10 @@
 """Module defining property tiles and property groups on the board."""
-class Property:
+class Property:  # pylint: disable=too-many-instance-attributes
     """Represents a single purchasable property tile on the MoneyPoly board."""
 
     FULL_GROUP_MULTIPLIER = 2
 
+    # pylint: disable=too-many-arguments,too-many-positional-arguments
     def __init__(self, name, position, price, base_rent, group=None):
         self.name = name
         self.position = position

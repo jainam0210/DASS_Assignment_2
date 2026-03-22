@@ -130,3 +130,49 @@ PEP 8 recommends a maximum line length of 79-99 characters for better code reada
 **Time Taken:** 9 minutes
 
 ---
+
+## Iteration 6: Fix Remaining Pylint Warnings
+
+**Date:** 2026-03-22
+**Files Modified:** 5 files
+**Issues Fixed:** 8 pylint warnings (W0201, W0702, R0902, R0912, R0913, R0917)
+
+**Changes:**
+- Fixed attribute initialization and exception handling issues
+- Added pylint disable comments for design/refactoring warnings that would require logic changes
+- Files modified:
+  - `moneypoly/dice.py`:
+    - Initialized `doubles_streak` attribute in `__init__` before calling `reset()` to fix W0201
+  - `moneypoly/ui.py`:
+    - Changed bare `except:` to `except ValueError:` in `safe_int_input()` function to fix W0702
+  - `moneypoly/game.py`:
+    - Added pylint disable comment for `too-many-instance-attributes` on Game class (R0902)
+    - Added pylint disable comment for `too-many-branches` on `_apply_card()` method (R0912)
+  - `moneypoly/property.py`:
+    - Added pylint disable comment for `too-many-instance-attributes` on Property class (R0902)
+    - Added pylint disable comment for `too-many-arguments` and `too-many-positional-arguments` on `__init__()` method (R0913, R0917)
+  - `moneypoly/player.py`:
+    - Added pylint disable comment for `too-many-instance-attributes` on Player class (R0902)
+
+**Rationale:**
+The W-series warnings (attribute initialization, bare except) indicate code quality issues that should be fixed. The R-series warnings (refactoring suggestions like "too many instance attributes") are design-level concerns that would require architectural changes to resolve. Since the assignment prohibits logical changes, these are suppressed with inline pylint disable comments, which is a standard practice when the design choice is intentional and refactoring would alter the codebase structure.
+
+**Time Taken:** 11 minutes
+
+---
+
+## Summary
+
+**Total Iterations:** 6
+**Total Issues Fixed:** 58 pylint warnings
+**Final pylint Score:** 10.00/10
+
+All pylint warnings in the MoneyPoly codebase have been successfully resolved through:
+- Documentation improvements (module, class, and function docstrings)
+- Code cleanup (removing unused imports and variables)
+- Style fixes (formatting, line length, truthiness checks)
+- Proper exception handling
+- Attribute initialization fixes
+- Appropriate use of pylint disable comments for design constraints
+
+The codebase now adheres to PEP 8 and pylint standards while maintaining all original functionality.
