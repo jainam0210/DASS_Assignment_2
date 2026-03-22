@@ -3,7 +3,7 @@ import pytest
 from moneypoly.dice import Dice
 from moneypoly.player import Player
 from moneypoly.property import Property, PropertyGroup
-from moneypoly.config import STARTING_BALANCE, BOARD_SIZE, GO_SALARY
+from moneypoly.config import STARTING_BALANCE, BOARD_SIZE, GO_SALARY, JAIL_POSITION
 
 
 # ============================================================================
@@ -213,3 +213,99 @@ def test_property_group_get_owner_counts():
     counts = group.get_owner_counts()
     assert counts[player1] == 2
     assert counts[player2] == 1
+
+
+# ============================================================================
+# PLAYER TESTS
+# ============================================================================
+
+
+def test_player_initialization_defaults():
+    """Test that Player initializes with expected default state."""
+    player = Player("Alice")
+    assert player.name == "Alice"
+    assert player.balance == STARTING_BALANCE
+    assert player.position == 0
+    assert player.properties == []
+    assert player.in_jail is False
+    assert player.jail_turns == 0
+    assert player.get_out_of_jail_cards == 0
+    assert player.is_eliminated is False
+
+
+def test_player_add_and_deduct_money_happy_path():
+    """Test add_money/deduct_money adjust balance correctly for valid inputs."""
+    player = Player("Alice", balance=100)
+    player.add_money(50)
+    assert player.balance == 150
+    player.deduct_money(20)
+    assert player.balance == 130
+
+
+def test_player_add_money_negative_raises():
+    """Test add_money rejects negative amounts."""
+    player = Player("Alice", balance=100)
+    with pytest.raises(ValueError):
+        player.add_money(-1)
+
+
+def test_player_deduct_money_negative_raises():
+    """Test deduct_money rejects negative amounts."""
+    player = Player("Alice", balance=100)
+    with pytest.raises(ValueError):
+        player.deduct_money(-1)
+
+
+def test_player_is_bankrupt_threshold():
+    """Test bankruptcy is triggered at balance <= 0."""
+    assert Player("Alice", balance=1).is_bankrupt() is False
+    assert Player("Bob", balance=0).is_bankrupt() is True
+    assert Player("Carol", balance=-1).is_bankrupt() is True
+
+
+def test_player_move_simple_no_wrap_no_go_salary():
+    """Test move() updates position without awarding salary if GO not passed."""
+    player = Player("Alice", balance=STARTING_BALANCE)
+    player.position = 5
+    balance_before = player.balance
+
+    new_pos = player.move(3)
+
+    assert new_pos == 8
+    assert player.position == 8
+    assert player.balance == balance_before
+
+
+def test_player_move_landing_on_go_awards_salary():
+    """Test move() awards GO salary when landing exactly on GO."""
+    player = Player("Alice", balance=STARTING_BALANCE)
+    player.position = BOARD_SIZE - 2
+    balance_before = player.balance
+
+    new_pos = player.move(2)
+
+    assert new_pos == 0
+    assert player.balance == balance_before + GO_SALARY
+
+
+def test_player_move_passing_go_awards_salary_even_if_not_landing():
+    """Regression: passing GO (wrapping) should still award GO salary."""
+    player = Player("Alice", balance=STARTING_BALANCE)
+    player.position = BOARD_SIZE - 2
+    balance_before = player.balance
+
+    new_pos = player.move(3)
+
+    assert new_pos == 1
+    assert player.balance == balance_before + GO_SALARY
+
+
+def test_player_go_to_jail_sets_state_and_status_line():
+    """Test go_to_jail() sets jail state and status_line reflects it."""
+    player = Player("Alice", balance=STARTING_BALANCE)
+    player.go_to_jail()
+
+    assert player.position == JAIL_POSITION
+    assert player.in_jail is True
+    assert player.jail_turns == 0
+    assert "[JAILED]" in player.status_line()

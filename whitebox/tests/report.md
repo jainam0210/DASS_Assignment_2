@@ -69,3 +69,35 @@ Changed `any()` to `all()` on line 83. The corrected expression `all(p.owner == 
 **Time Taken:** 20 minutes
 
 ---
+
+## Error 3: Player GO Salary Not Awarded When Passing GO (Lines 40-53 in player.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/player.py`
+**Lines Modified:** 46-52
+
+### Test Cases Added:
+18. `test_player_initialization_defaults()` - Verifies Player initializes with correct defaults (balance, position, jail state).
+19. `test_player_add_and_deduct_money_happy_path()` - Tests normal balance updates for add/deduct paths.
+20. `test_player_add_money_negative_raises()` - Ensures input validation rejects negative additions.
+21. `test_player_deduct_money_negative_raises()` - Ensures input validation rejects negative deductions.
+22. `test_player_is_bankrupt_threshold()` - Checks bankruptcy threshold behavior at balance $\le 0$.
+23. `test_player_move_simple_no_wrap_no_go_salary()` - Verifies the non-wrapping move branch does not award GO salary.
+24. `test_player_move_landing_on_go_awards_salary()` - Validates GO salary is awarded when landing exactly on GO.
+25. `test_player_move_passing_go_awards_salary_even_if_not_landing()` - **[FAILING TEST]** Regression test: wrapping past GO must award GO salary even if final position is not 0.
+26. `test_player_go_to_jail_sets_state_and_status_line()` - Validates jail state transition and status string includes the jail indicator.
+
+### Error Discovery:
+The test `test_player_move_passing_go_awards_salary_even_if_not_landing()` highlighted that a player who *passed* GO (wrapped around the board) did not receive `GO_SALARY` unless they landed exactly on GO. With the pre-fix logic, starting at `BOARD_SIZE - 2` and moving 3 steps wrapped to position 1 but did not award salary.
+
+### Root Cause:
+In `player.py`, the `move()` method checked `if self.position == 0` after applying modulo arithmetic. This only detects the case where the player lands on GO, but misses the case where the player passes GO and ends on a non-zero square.
+
+### Fix Applied:
+Updated `move()` to store `old_position` before movement and award `GO_SALARY` when `old_position + steps >= BOARD_SIZE`. This correctly covers both landing on GO and passing GO during wrap-around.
+
+**Impact:** Players were not consistently paid when passing GO, reducing expected income and breaking core Monopoly-style rules.
+
+**Time Taken:** 17 minutes
+
+---
