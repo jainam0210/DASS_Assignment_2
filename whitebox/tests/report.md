@@ -231,3 +231,54 @@ Added `prop.houses = 0` during bankruptcy cleanup to fully reset property state.
 **Time Taken:** 14 minutes
 
 ---
+
+## Error 9: Game.buy_property() Rejects Exact-Funds Purchase (Lines 134-147 in game.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/game.py`
+**Lines Modified:** 139
+
+### Test Cases Added:
+42. `test_game_buy_property_insufficient_funds_fails()` - Added to cover the normal failure path when `balance < price`.
+43. `test_game_buy_property_exact_funds_succeeds()` - **[FAILING TEST]** Regression: verifies purchasing succeeds when `balance == price` and results in correct ownership and balance updates.
+
+### Error Discovery:
+`test_game_buy_property_exact_funds_succeeds()` failed because the game printed “cannot afford” and returned `False` even when the player's balance equaled the property price.
+
+### Root Cause:
+In `game.py`, `buy_property()` used `if player.balance <= prop.price:` which incorrectly treats the exact-funds case (`balance == price`) as unaffordable.
+
+### Fix Applied:
+Changed the condition to `if player.balance < prop.price:` so exact-funds purchases are allowed.
+
+**Impact:** Players could be incorrectly prevented from buying properties they can afford, altering gameplay flow and strategy.
+
+**Time Taken:** 12 minutes
+
+---
+
+## Additional Test Coverage (Tests 44–61)
+
+These tests were added to broaden white-box coverage beyond the previously fixed errors. Each test targets a specific branch, state transition, or edge condition in stable (non-interactive) logic.
+
+44. `test_property_is_available_conditions` - Validates `Property.is_available()` across owner/unowned/mortgaged branches.
+45. `test_property_get_rent_zero_when_mortgaged` - Ensures mortgaged properties return `0` rent (important edge-case branch).
+46. `test_property_get_rent_doubles_on_monopoly` - Confirms monopoly logic doubles rent when all in-group properties share the same owner.
+47. `test_property_get_rent_not_doubled_without_monopoly` - Guards against accidental rent-doubling when group ownership is split.
+48. `test_property_mortgage_and_unmortgage_flow` - Covers mortgage/unmortgage state transitions and idempotency (second call returns `0`).
+
+49. `test_board_get_tile_type_special_and_property_and_blank` - Exercises multiple `Board.get_tile_type()` branches (special tiles, property tiles, and blank).
+50. `test_board_get_property_at_valid_and_invalid` - Checks property lookup returns a `Property` for known locations and `None` otherwise.
+51. `test_board_is_purchasable_logic` - Validates `Board.is_purchasable()` behavior across unowned/owned/mortgaged conditions.
+52. `test_board_properties_owned_by_and_unowned_properties` - Ensures ownership list queries reflect assigned owners and update unowned counts.
+53. `test_board_repr_includes_property_counts` - Sanity-checks `Board.__repr__` includes key summary fields for debugging/trace output.
+
+54. `test_carddeck_draw_cycles_through_deck` - Confirms `CardDeck.draw()` wraps around after exhausting the deck.
+55. `test_carddeck_peek_does_not_advance_index` - Ensures `peek()` is non-consuming (does not advance the internal index).
+56. `test_carddeck_reshuffle_resets_index` - Covers reshuffle/reset behavior to prevent stale indices across cycles.
+57. `test_carddeck_cards_remaining_counts_down_and_cycles` - Verifies `cards_remaining()` counts down and resets after full cycle.
+
+58. `test_ui_format_currency_commas` - Validates currency formatting for both small and thousands values.
+59. `test_ui_safe_int_input_valid` - Covers parsing path where user input is a valid integer.
+60. `test_ui_safe_int_input_invalid_returns_default` - Covers exception/default path when user input is not an integer.
+61. `test_ui_confirm_yes_and_no` - Verifies confirm prompt handling for both acceptance and rejection inputs.

@@ -1,8 +1,11 @@
 """Comprehensive white-box test suite for the moneypoly game."""
 import pytest
 from moneypoly.bank import Bank
+from moneypoly.board import Board
+from moneypoly.cards import CardDeck
 from moneypoly.dice import Dice
 from moneypoly.game import Game
+from moneypoly import ui
 from moneypoly.player import Player
 from moneypoly.property import Property, PropertyGroup
 from moneypoly.config import (
@@ -11,6 +14,10 @@ from moneypoly.config import (
     GO_SALARY,
     JAIL_POSITION,
     BANK_STARTING_FUNDS,
+    GO_TO_JAIL_POSITION,
+    FREE_PARKING_POSITION,
+    INCOME_TAX_POSITION,
+    LUXURY_TAX_POSITION,
 )
 
 
@@ -474,3 +481,233 @@ def test_game_check_bankruptcy_resets_property_houses():
     assert prop.owner is None
     assert prop.is_mortgaged is False
     assert prop.houses == 0
+
+
+def test_game_buy_property_insufficient_funds_fails():
+    """Test buy_property() fails when player balance is below price."""
+    game = Game(["Alice"])
+    player = game.players[0]
+    prop = Property("Test", 1, 200, 10)
+
+    player.balance = 199
+    assert game.buy_property(player, prop) is False
+    assert prop.owner is None
+
+
+def test_game_buy_property_exact_funds_succeeds():
+    """Regression: buy_property() should succeed when balance equals price."""
+    game = Game(["Alice"])
+    player = game.players[0]
+    prop = Property("Test", 1, 200, 10)
+
+    player.balance = 200
+    assert game.buy_property(player, prop) is True
+    assert player.balance == 0
+    assert prop.owner == player
+    assert prop in player.properties
+
+
+# ============================================================================
+# PROPERTY (ADDITIONAL) TESTS
+# ============================================================================
+
+
+def test_property_is_available_conditions():
+    """Test is_available() reflects owner and mortgage state."""
+    prop = Property("Test", 1, 200, 10)
+    assert prop.is_available() is True
+
+    prop.owner = Player("Alice")
+    assert prop.is_available() is False
+
+    prop.owner = None
+    prop.is_mortgaged = True
+    assert prop.is_available() is False
+
+
+def test_property_get_rent_zero_when_mortgaged():
+    """Test mortgaged properties always yield zero rent."""
+    prop = Property("Test", 1, 200, 10)
+    prop.is_mortgaged = True
+    assert prop.get_rent() == 0
+
+
+def test_property_get_rent_doubles_on_monopoly():
+    """Test rent doubles when owner holds full group and property not mortgaged."""
+    group = PropertyGroup("Brown", "brown")
+    owner = Player("Alice")
+    p1 = Property("A", 1, 60, 2, group)
+    p2 = Property("B", 3, 60, 4, group)
+    p1.owner = owner
+    p2.owner = owner
+    assert p1.get_rent() == 4
+    assert p2.get_rent() == 8
+
+
+def test_property_get_rent_not_doubled_without_monopoly():
+    """Test rent is not doubled when group is not fully owned by one player."""
+    group = PropertyGroup("Brown", "brown")
+    alice = Player("Alice")
+    bob = Player("Bob")
+    p1 = Property("A", 1, 60, 2, group)
+    p2 = Property("B", 3, 60, 4, group)
+    p1.owner = alice
+    p2.owner = bob
+    assert p1.get_rent() == 2
+    assert p2.get_rent() == 4
+
+
+def test_property_mortgage_and_unmortgage_flow():
+    """Test mortgage/unmortgage state transitions and returned amounts."""
+    prop = Property("Test", 1, 200, 10)
+    assert prop.mortgage() == 100
+    assert prop.is_mortgaged is True
+    assert prop.mortgage() == 0
+
+    cost = prop.unmortgage()
+    assert cost == 110
+    assert prop.is_mortgaged is False
+    assert prop.unmortgage() == 0
+
+
+# ============================================================================
+# BOARD TESTS
+# ============================================================================
+
+
+def test_board_get_tile_type_special_and_property_and_blank():
+    """Test get_tile_type returns correct categories for special/property/blank."""
+    board = Board()
+    assert board.get_tile_type(0) == "go"
+    assert board.get_tile_type(JAIL_POSITION) == "jail"
+    assert board.get_tile_type(GO_TO_JAIL_POSITION) == "go_to_jail"
+    assert board.get_tile_type(FREE_PARKING_POSITION) == "free_parking"
+    assert board.get_tile_type(INCOME_TAX_POSITION) == "income_tax"
+    assert board.get_tile_type(LUXURY_TAX_POSITION) == "luxury_tax"
+    assert board.get_tile_type(1) == "property"
+    assert board.get_tile_type(12) == "blank"
+
+
+def test_board_get_property_at_valid_and_invalid():
+    """Test get_property_at finds known properties and returns None otherwise."""
+    board = Board()
+    assert board.get_property_at(1) is not None
+    assert board.get_property_at(12) is None
+
+
+def test_board_is_purchasable_logic():
+    """Test is_purchasable depends on owner and mortgage state."""
+    board = Board()
+    prop = board.get_property_at(1)
+    assert prop is not None
+
+    assert board.is_purchasable(1) is True
+
+    prop.owner = Player("Alice")
+    assert board.is_purchasable(1) is False
+
+    prop.owner = None
+    prop.is_mortgaged = True
+    assert board.is_purchasable(1) is False
+
+
+def test_board_properties_owned_by_and_unowned_properties():
+    """Test ownership queries reflect property owner assignments."""
+    board = Board()
+    alice = Player("Alice")
+    p1 = board.get_property_at(1)
+    p2 = board.get_property_at(3)
+    assert p1 is not None and p2 is not None
+
+    before_unowned = len(board.unowned_properties())
+    p1.owner = alice
+    p2.owner = alice
+    owned = board.properties_owned_by(alice)
+
+    assert p1 in owned
+    assert p2 in owned
+    assert len(board.unowned_properties()) == before_unowned - 2
+
+
+def test_board_repr_includes_property_counts():
+    """Test Board.__repr__ includes total and owned property counts."""
+    board = Board()
+    text = repr(board)
+    assert "properties" in text
+    assert "owned" in text
+
+
+# ============================================================================
+# CARDS TESTS
+# ============================================================================
+
+
+def test_carddeck_draw_cycles_through_deck():
+    """Test draw() cycles back to the start after exhausting the deck."""
+    cards = [{"id": 1}, {"id": 2}]
+    deck = CardDeck(cards)
+    assert deck.draw()["id"] == 1
+    assert deck.draw()["id"] == 2
+    assert deck.draw()["id"] == 1
+
+
+def test_carddeck_peek_does_not_advance_index():
+    """Test peek() returns the next card without consuming it."""
+    cards = [{"id": 1}, {"id": 2}]
+    deck = CardDeck(cards)
+    assert deck.peek()["id"] == 1
+    assert deck.peek()["id"] == 1
+    assert deck.draw()["id"] == 1
+
+
+def test_carddeck_reshuffle_resets_index():
+    """Test reshuffle() resets draw index to 0."""
+    deck = CardDeck([{"id": 1}, {"id": 2}, {"id": 3}])
+    deck.draw()
+    assert deck.index == 1
+    deck.reshuffle()
+    assert deck.index == 0
+    assert len(deck) == 3
+
+
+def test_carddeck_cards_remaining_counts_down_and_cycles():
+    """Test cards_remaining() decreases with draws and resets after full cycle."""
+    deck = CardDeck([{1: 1}, {2: 2}, {3: 3}])
+    assert deck.cards_remaining() == 3
+    deck.draw()
+    assert deck.cards_remaining() == 2
+    deck.draw()
+    assert deck.cards_remaining() == 1
+    deck.draw()
+    assert deck.cards_remaining() == 3
+
+
+# ============================================================================
+# UI TESTS
+# ============================================================================
+
+
+def test_ui_format_currency_commas():
+    """Test format_currency includes commas for thousands."""
+    assert ui.format_currency(1500) == "$1,500"
+    assert ui.format_currency(50) == "$50"
+
+
+def test_ui_safe_int_input_valid(monkeypatch):
+    """Test safe_int_input returns parsed int on valid user input."""
+    monkeypatch.setattr("builtins.input", lambda _: "42")
+    assert ui.safe_int_input("X: ", default=0) == 42
+
+
+def test_ui_safe_int_input_invalid_returns_default(monkeypatch):
+    """Test safe_int_input returns default when input is not an integer."""
+    monkeypatch.setattr("builtins.input", lambda _: "abc")
+    assert ui.safe_int_input("X: ", default=7) == 7
+
+
+def test_ui_confirm_yes_and_no(monkeypatch):
+    """Test confirm() recognizes 'y' and rejects other inputs."""
+    monkeypatch.setattr("builtins.input", lambda _: "Y ")
+    assert ui.confirm("Continue? ") is True
+    monkeypatch.setattr("builtins.input", lambda _: "n")
+    assert ui.confirm("Continue? ") is False
