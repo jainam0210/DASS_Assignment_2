@@ -18,6 +18,7 @@ from moneypoly.config import (
     FREE_PARKING_POSITION,
     INCOME_TAX_POSITION,
     LUXURY_TAX_POSITION,
+    JAIL_FINE,
 )
 
 
@@ -505,6 +506,106 @@ def test_game_buy_property_exact_funds_succeeds():
     assert player.balance == 0
     assert prop.owner == player
     assert prop in player.properties
+
+
+def test_game_pay_rent_transfers_to_owner():
+    """Regression: pay_rent() must transfer rent from payer to owner."""
+    game = Game(["Alice", "Bob"])
+    alice = game.players[0]
+    bob = game.players[1]
+    prop = Property("Test", 1, 100, 10)
+    prop.owner = bob
+
+    alice_start = alice.balance
+    bob_start = bob.balance
+
+    game.pay_rent(alice, prop)
+
+    assert alice.balance == alice_start - 10
+    assert bob.balance == bob_start + 10
+
+
+def test_game_pay_rent_mortgaged_no_money_moves():
+    """Test mortgaged properties collect no rent and do not change balances."""
+    game = Game(["Alice", "Bob"])
+    alice = game.players[0]
+    bob = game.players[1]
+    prop = Property("Test", 1, 100, 10)
+    prop.owner = bob
+    prop.is_mortgaged = True
+
+    alice_start = alice.balance
+    bob_start = bob.balance
+    game.pay_rent(alice, prop)
+    assert alice.balance == alice_start
+    assert bob.balance == bob_start
+
+
+def test_game_pay_rent_owner_none_no_effect():
+    """Test pay_rent() is a no-op when the property has no owner."""
+    game = Game(["Alice"])
+    alice = game.players[0]
+    prop = Property("Test", 1, 100, 10)
+    prop.owner = None
+    alice_start = alice.balance
+    game.pay_rent(alice, prop)
+    assert alice.balance == alice_start
+
+
+def test_game_handle_jail_turn_pay_fine_deducts_player_and_credits_bank(monkeypatch):
+    """Regression: paying the jail fine must reduce player balance and increase bank funds."""
+    game = Game(["Alice"])
+    player = game.players[0]
+    player.in_jail = True
+    player.jail_turns = 0
+
+    monkeypatch.setattr("moneypoly.game.ui.confirm", lambda _prompt: True)
+    monkeypatch.setattr(game.dice, "roll", lambda: 0)
+
+    player_start = player.balance
+    bank_start = game.bank.get_balance()
+    game._handle_jail_turn(player)
+
+    assert player.in_jail is False
+    assert player.jail_turns == 0
+    assert player.balance == player_start - JAIL_FINE
+    assert game.bank.get_balance() == bank_start + JAIL_FINE
+
+
+def test_game_handle_jail_turn_use_card_releases_without_fine(monkeypatch):
+    """Test using a get-out-of-jail card releases the player without charging a fine."""
+    game = Game(["Alice"])
+    player = game.players[0]
+    player.in_jail = True
+    player.jail_turns = 2
+    player.get_out_of_jail_cards = 1
+
+    monkeypatch.setattr("moneypoly.game.ui.confirm", lambda _prompt: True)
+    monkeypatch.setattr(game.dice, "roll", lambda: 0)
+
+    start_balance = player.balance
+    start_bank = game.bank.get_balance()
+    game._handle_jail_turn(player)
+
+    assert player.in_jail is False
+    assert player.jail_turns == 0
+    assert player.get_out_of_jail_cards == 0
+    assert player.balance == start_balance
+    assert game.bank.get_balance() == start_bank
+
+
+def test_game_handle_jail_turn_decline_actions_increments_turns(monkeypatch):
+    """Test declining actions increments jail_turns and keeps player jailed."""
+    game = Game(["Alice"])
+    player = game.players[0]
+    player.in_jail = True
+    player.jail_turns = 0
+
+    monkeypatch.setattr("moneypoly.game.ui.confirm", lambda _prompt: False)
+    game._handle_jail_turn(player)
+
+    assert player.in_jail is True
+    assert player.jail_turns == 1
 
 
 # ============================================================================

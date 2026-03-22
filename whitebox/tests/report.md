@@ -282,3 +282,55 @@ These tests were added to broaden white-box coverage beyond the previously fixed
 59. `test_ui_safe_int_input_valid` - Covers parsing path where user input is a valid integer.
 60. `test_ui_safe_int_input_invalid_returns_default` - Covers exception/default path when user input is not an integer.
 61. `test_ui_confirm_yes_and_no` - Verifies confirm prompt handling for both acceptance and rejection inputs.
+
+---
+
+## Error 10: Game.pay_rent() Does Not Credit Property Owner (Lines 92-108 in game.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/game.py`
+**Lines Modified:** 107
+
+### Test Cases Added:
+62. `test_game_pay_rent_transfers_to_owner()` - **[FAILING TEST]** Regression: verifies rent is deducted from the payer *and* credited to the property owner.
+63. `test_game_pay_rent_mortgaged_no_money_moves()` - Validates the mortgaged-branch early return (no money moves).
+64. `test_game_pay_rent_owner_none_no_effect()` - Covers the `owner is None` early return to prevent accidental deductions.
+
+### Error Discovery:
+The test `test_game_pay_rent_transfers_to_owner()` failed because the payer’s balance decreased by the rent, but the owner’s balance did not increase. The console message claimed a transfer occurred, but the game state did not reflect it.
+
+### Root Cause:
+In `game.py`, `pay_rent()` computed rent and called `player.deduct_money(rent)` but never credited `prop.owner` with the same amount.
+
+### Fix Applied:
+Added `prop.owner.add_money(rent)` immediately after deducting rent from the paying player.
+
+**Impact:** Rent payments effectively destroyed money instead of transferring it, breaking core gameplay economics and making owners incorrectly poor.
+
+**Time Taken:** 10 minutes
+
+---
+
+## Error 11: Jail Fine Not Deducted When Paying to Leave Jail (Lines 185-198 in game.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/game.py`
+**Lines Modified:** 191
+
+### Test Cases Added:
+65. `test_game_handle_jail_turn_pay_fine_deducts_player_and_credits_bank()` - **[FAILING TEST]** Regression: paying the fine must reduce player balance and increase bank funds.
+66. `test_game_handle_jail_turn_use_card_releases_without_fine()` - Validates the card path releases the player without charging a fine.
+67. `test_game_handle_jail_turn_decline_actions_increments_turns()` - Covers the decline path where jail turns increment and the player stays jailed.
+
+### Error Discovery:
+`test_game_handle_jail_turn_pay_fine_deducts_player_and_credits_bank()` failed because the bank collected the fine but the player's balance did not decrease.
+
+### Root Cause:
+In `_handle_jail_turn()`, the voluntary fine branch called `self.bank.collect(JAIL_FINE)` and released the player, but never called `player.deduct_money(JAIL_FINE)`.
+
+### Fix Applied:
+Added `player.deduct_money(JAIL_FINE)` before collecting the fine into the bank.
+
+**Impact:** Players could leave jail without paying the fine, breaking the intended penalty and altering game balance.
+
+**Time Taken:** 12 minutes
