@@ -189,11 +189,20 @@ Roll Number: 2024101057
 
 ## Iteration 10 (Wallet)
 - Test file: blackbox/tests/test_iteration_10_wallet_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_10_wallet_api.py
+- Result summary: 1 failed, 7 passed
 
 ### Observed bugs
-- Not executed yet.
+- Iteration: 10
+  Test file: blackbox/tests/test_iteration_10_wallet_api.py
+  Endpoint tested: POST /api/v1/wallet/pay
+  Request payload:
+    - URL: http://localhost:8080/api/v1/wallet/pay
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: {"amount": 1}
+  Expected result: HTTP 200 and wallet balance decreases by exactly 1 ("exact amount requested is deducted")
+  Actual result observed: HTTP 200 but wallet balance decreased by a different amount (example observed: before 86.59, after 84.99; deducted 1.60)
+  Notes: Appears to over-deduct compared to requested amount; not just floating-point precision (difference is large).
 
 ---
 
