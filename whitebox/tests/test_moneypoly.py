@@ -1,9 +1,16 @@
 """Comprehensive white-box test suite for the moneypoly game."""
 import pytest
+from moneypoly.bank import Bank
 from moneypoly.dice import Dice
 from moneypoly.player import Player
 from moneypoly.property import Property, PropertyGroup
-from moneypoly.config import STARTING_BALANCE, BOARD_SIZE, GO_SALARY, JAIL_POSITION
+from moneypoly.config import (
+    STARTING_BALANCE,
+    BOARD_SIZE,
+    GO_SALARY,
+    JAIL_POSITION,
+    BANK_STARTING_FUNDS,
+)
 
 
 # ============================================================================
@@ -309,3 +316,81 @@ def test_player_go_to_jail_sets_state_and_status_line():
     assert player.in_jail is True
     assert player.jail_turns == 0
     assert "[JAILED]" in player.status_line()
+
+
+# ============================================================================
+# BANK TESTS
+# ============================================================================
+
+
+def test_bank_initial_balance():
+    """Test that bank starts with configured starting funds."""
+    bank = Bank()
+    assert bank.get_balance() == BANK_STARTING_FUNDS
+
+
+def test_bank_collect_positive_increases_balance():
+    """Test that collect() increases funds for normal positive inputs."""
+    bank = Bank()
+    before = bank.get_balance()
+    bank.collect(250)
+    assert bank.get_balance() == before + 250
+
+
+def test_bank_collect_negative_is_ignored():
+    """Regression: negative collections should be ignored (per docstring)."""
+    bank = Bank()
+    before = bank.get_balance()
+    bank.collect(-100)
+    assert bank.get_balance() == before
+
+
+def test_bank_pay_out_happy_path_reduces_funds():
+    """Test that pay_out() reduces funds and returns the paid amount."""
+    bank = Bank()
+    before = bank.get_balance()
+    paid = bank.pay_out(200)
+    assert paid == 200
+    assert bank.get_balance() == before - 200
+
+
+def test_bank_pay_out_zero_or_negative_returns_zero_and_no_change():
+    """Test that pay_out() is a no-op for non-positive amounts."""
+    bank = Bank()
+    before = bank.get_balance()
+    assert bank.pay_out(0) == 0
+    assert bank.pay_out(-50) == 0
+    assert bank.get_balance() == before
+
+
+def test_bank_pay_out_insufficient_funds_raises():
+    """Test that pay_out() raises when bank cannot cover requested amount."""
+    bank = Bank()
+    with pytest.raises(ValueError):
+        bank.pay_out(bank.get_balance() + 1)
+
+
+def test_bank_give_loan_tracks_loans_and_credits_player():
+    """Test that give_loan() credits player and tracks loan totals."""
+    bank = Bank()
+    player = Player("Alice", balance=100)
+
+    bank.give_loan(player, 50)
+    bank.give_loan(player, 70)
+
+    assert player.balance == 220
+    assert bank.loan_count() == 2
+    assert bank.total_loans_issued() == 120
+
+
+def test_bank_give_loan_non_positive_does_nothing():
+    """Test that give_loan() ignores non-positive loan amounts."""
+    bank = Bank()
+    player = Player("Alice", balance=100)
+
+    bank.give_loan(player, 0)
+    bank.give_loan(player, -10)
+
+    assert player.balance == 100
+    assert bank.loan_count() == 0
+    assert bank.total_loans_issued() == 0

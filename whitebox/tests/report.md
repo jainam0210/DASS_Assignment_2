@@ -101,3 +101,34 @@ Updated `move()` to store `old_position` before movement and award `GO_SALARY` w
 **Time Taken:** 17 minutes
 
 ---
+
+## Error 4: Bank.collect() Accepts Negative Amounts (Lines 14-20 in bank.py)
+
+**Date:** 2026-03-22
+**File:** `moneypoly/bank.py`
+**Lines Modified:** 19-20
+
+### Test Cases Added:
+27. `test_bank_initial_balance()` - Verifies the bank starts with `BANK_STARTING_FUNDS`.
+28. `test_bank_collect_positive_increases_balance()` - Covers the normal collect path for positive amounts.
+29. `test_bank_collect_negative_is_ignored()` - **[FAILING TEST]** Regression: confirms negative amounts are ignored as stated in the `collect()` docstring.
+30. `test_bank_pay_out_happy_path_reduces_funds()` - Tests a valid payout decreases funds and returns the payout amount.
+31. `test_bank_pay_out_zero_or_negative_returns_zero_and_no_change()` - Covers the non-positive payout branch and ensures it is a no-op.
+32. `test_bank_pay_out_insufficient_funds_raises()` - Ensures payouts beyond bank reserves raise `ValueError`.
+33. `test_bank_give_loan_tracks_loans_and_credits_player()` - Validates the loan path: player credited and loan totals tracked.
+34. `test_bank_give_loan_non_positive_does_nothing()` - Covers the non-positive loan branch and ensures it does nothing.
+
+### Error Discovery:
+`test_bank_collect_negative_is_ignored()` failed because calling `collect(-100)` reduced the bank's funds even though the method docstring explicitly says negative amounts are ignored.
+
+### Root Cause:
+In `bank.py`, `collect()` unconditionally executed `self._funds += amount` and `self._total_collected += amount`, so negative amounts decreased reserves and total collected.
+
+### Fix Applied:
+Added a guard clause `if amount <= 0: return` to ensure negative (and zero) amounts are ignored, matching the documented behavior.
+
+**Impact:** A negative “collection” could incorrectly drain bank reserves, which breaks financial invariants and can destabilize game economy.
+
+**Time Taken:** 16 minutes
+
+---
