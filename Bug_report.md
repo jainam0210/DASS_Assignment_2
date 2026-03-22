@@ -104,11 +104,20 @@ Roll Number: 2024101057
 
 ## Iteration 6 (Products)
 - Test file: blackbox/tests/test_iteration_6_products_api.py
-- Run command: (to be filled)
-- Result summary: (to be filled)
+- Run command: /home/jainam-modi/Desktop/DASS/Assignments/A2/DASS_Assignment_2/.venv/bin/python -m pytest -q blackbox/tests/test_iteration_6_products_api.py
+- Result summary: 1 failed, 6 passed
 
 ### Observed bugs
-- Not executed yet.
+- Iteration: 6
+  Test file: blackbox/tests/test_iteration_6_products_api.py
+  Endpoint tested: GET /api/v1/products and GET /api/v1/admin/products
+  Request payload:
+    - URL: http://localhost:8080/api/v1/products
+    - Headers: {"X-Roll-Number": "2024101057", "X-User-ID": "<valid>"}
+    - Body: None
+  Expected result: For the same product ID present in both user and admin listings, the price value should match (user listing should reflect admin/database price).
+  Actual result observed: For at least one product ID present in both lists, price mismatched (example observed by test: user price 100.0 vs admin price 95.0).
+  Notes: This indicates inconsistent pricing data between user-facing products list and admin products list.
 
 ---
 
