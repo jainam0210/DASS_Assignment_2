@@ -7,6 +7,82 @@ Git repository: (https://github.com/jainam0210/DASS_Assignment_2)
 
 OneDrive Link: 
 
+## Project Structure
+
+At a high level, each task has its own folder with the following conventions:
+
+- `code/`: implementation / application source
+- `tests/`: pytest-based automated tests
+- `diagrams/`: diagrams (if any)
+- `report.pdf` / `report.md`: task report(s)
+
+Repository tree (relevant parts):
+
+```text
+.
+├── README.md
+├── blackbox/
+│   ├── report.pdf
+│   └── tests/
+│       ├── test_iteration_1_admin_users_carts.py
+│       ├── test_iteration_2_admin_orders_products.py
+│       ├── test_iteration_3_admin_coupons_tickets_addresses.py
+│       ├── test_iteration_4_profile_api.py
+│       ├── test_iteration_5_addresses_api.py
+│       ├── test_iteration_6_products_api.py
+│       ├── test_iteration_7_cart_api.py
+│       ├── test_iteration_8_coupons_api.py
+│       ├── test_iteration_9_checkout_api.py
+│       ├── test_iteration_10_wallet_api.py
+│       ├── test_iteration_11_loyalty_api.py
+│       ├── test_iteration_12_orders_api.py
+│       ├── test_iteration_13_reviews_api.py
+│       └── test_iteration_14_support_tickets_api.py
+├── integration/
+│   ├── report.pdf
+│   ├── code/
+│   │   ├── main.py
+│   │   ├── registration.py
+│   │   ├── crew_management.py
+│   │   ├── inventory.py
+│   │   ├── mission_planning.py
+│   │   ├── race_management.py
+│   │   ├── results.py
+│   │   ├── sponsorships.py
+│   │   ├── garage_upgrades.py
+│   │   └── report.md
+│   ├── diagrams/
+│   └── tests/
+│       ├── conftest.py
+│       ├── integration_helpers.py
+│       ├── test_integration.py
+│       ├── test_end_to_end_workflows.py
+│       ├── test_race_entry_scenarios.py
+│       ├── test_results_inventory_cashflow.py
+│       ├── test_mission_role_integration.py
+│       ├── test_garage_upgrades_inventory_integration.py
+│       └── test_sponsorship_inventory_integration.py
+└── whitebox/
+    ├── report.pdf
+    ├── code/
+    │   ├── main.py
+    │   ├── README.md
+    │   └── moneypoly/
+    │       ├── bank.py
+    │       ├── board.py
+    │       ├── cards.py
+    │       ├── config.py
+    │       ├── dice.py
+    │       ├── game.py
+    │       ├── player.py
+    │       ├── property.py
+    │       └── ui.py
+    ├── diagrams/
+    └── tests/
+        ├── conftest.py
+        └── test_moneypoly.py
+```
+
 ## Task 1 (Whitebox Testing / MoneyPoly)
 
 ### Run Task 1 code
