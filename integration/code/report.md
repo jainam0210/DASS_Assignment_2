@@ -176,21 +176,34 @@ The Garage Upgrades module (Custom Module 2) provides a catalog of performance u
 - Independent by design: does not import Inventory or Crew Management.
 - Takes `current_cash` as an argument and returns updated values; integration applies the cash deduction and stat changes.
 
-## Integration: Main Workflow (main.py)
+## Integration: Interactive CLI (main.py)
 
-The Main integration script connects all standalone modules and runs a simulated end-to-end workflow that enforces the required business rules.
+The Main integration script connects all standalone modules into an interactive, menu-driven command-line system using `input()`.
 
 **Purpose**
 - Initialize instances of all system classes and coordinate data flow between modules.
-- Demonstrate a valid scenario that exercises registration, crew management, racing, results/cash updates, missions, sponsorship payouts, and garage upgrades.
+- Provide a `while True` CLI menu that allows a user to perform actions interactively.
+- Enforce the required business rules at the integration layer.
 
-**Key Functions**
-- `demo_workflow()`: Runs a deterministic scenario and enforces business rules such as:
-  - Registration required before role assignment.
-  - Only drivers can enter races.
-  - Race results and sponsorship payouts increase Inventory cash.
-  - Missions require roles to be available (including repair missions gated by mechanic availability).
-  - Garage upgrades require sufficient cash, deduct cash, and apply returned stat boosts to a car.
+**CLI Structure (Top-Level Menu)**
+1. Register Crew Member
+2. Assign Role & Skill
+3. Manage Inventory
+4. Run a Race
+5. Plan Mission
+6. Garage Upgrades
+7. Sponsorships
+8. Exit
+
+**Business Rules Enforced (Integration Layer)**
+- Registration required before role assignment.
+- Only crew with assigned role `driver` can enter/run races.
+- Recording a winning race result adds the race prize money to Inventory cash.
+- Missions can only start if required roles are available (checked via `MissionPlanner.attempt_mission(...)`).
+- Sponsorship payouts (when contract target wins are reached) are added to Inventory cash.
+- Garage upgrades deduct Inventory cash and apply returned stat boosts to the selected car.
+- If a car is marked as damaged, repairing it requires mechanic availability before the repair mission can proceed.
 
 **Notes / Constraints**
 - Keeps standalone modules decoupled; integration performs cross-module validation and state updates.
+- All data is stored in memory only (no persistence).
