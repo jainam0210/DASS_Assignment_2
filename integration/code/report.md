@@ -133,3 +133,24 @@ The Mission Planning module defines missions and checks whether the currently av
 **Notes / Constraints**
 - Independent by design: does not import Crew Management or Inventory.
 - Accepts available roles as plain strings to keep modules decoupled until integration.
+
+## Module 7: Sponsorships (sponsorships.py)
+
+The Sponsorships module (Custom Module 1) manages corporate sponsor contracts that award a cash bonus after achieving a target number of race wins.
+
+**Purpose**
+- Define sponsor contracts (target wins and bonus payout).
+- Track win progress for the currently active contract and return the payout value when fulfilled.
+
+**Key Classes**
+- `Sponsor`: Data class representing a sponsorship contract (name, target_wins, bonus_payout).
+- `SponsorshipManager`: In-memory sponsor registry and contract tracker.
+
+**Key Methods**
+- `SponsorshipManager.add_sponsor(name, target_wins, bonus_payout)`: Adds a sponsor definition.
+- `SponsorshipManager.sign_sponsor(sponsor_name)`: Activates a sponsor contract and resets progress.
+- `SponsorshipManager.record_win()`: Records a win and returns the payout amount when the target is reached (otherwise 0).
+
+**Notes / Constraints**
+- Independent by design: does not import Results or Inventory.
+- Returns a payout value only; integration decides how to apply it (e.g., add cash).
