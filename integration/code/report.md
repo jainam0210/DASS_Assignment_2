@@ -65,3 +65,20 @@ The Race Management module defines races and records race entries (which driver 
 **Notes / Constraints**
 - Crucially independent: does not import or validate against Inventory/Crew modules.
 - Stores driver/car as raw IDs (strings/ints) for later wiring.
+
+## Module 5: Results (results.py)
+
+The Results module records race outcomes and maintains driver rankings in memory.
+
+**Purpose**
+- Store a history of race results (who won which race and what prize was awarded).
+- Update simple ranking aggregates per driver (e.g., number of wins and total prize money).
+
+**Key Classes**
+- `RaceResult`: Data class representing a single outcome (race_id, winner_id, prize_awarded).
+- `DriverRanking`: Data class representing per-driver aggregate stats (wins, total prize money).
+- `ResultsSystem`: In-memory results store that records outcomes via `record_result(race_id, winner_id, prize_money)` and exposes ranking/history queries.
+
+**Notes / Constraints**
+- Independent by design: does not import or validate against Race Management or Inventory.
+- Stores race/driver identifiers as raw IDs (strings/ints) for later wiring.
