@@ -10,6 +10,10 @@ The Registration module provides a minimal, in-memory way to register crew membe
 - `CrewMember`: Data class representing a single registered member.
 - `RegistrationSystem`: In-memory registry with `register_member(name, role)` for input validation, duplicate checks, and storing registrations.
 
+**Key Methods**
+- `RegistrationSystem.register_member(name, role)`: Registers a new crew member (with validation).
+- `RegistrationSystem.members`: Returns the list of registered members.
+
 **Notes / Constraints**
 - Stores data in memory only (no file/database persistence).
 - Designed to be independent so it can be integrated later.
@@ -25,6 +29,12 @@ The Crew Management module manages crew attributes after registration (role assi
 **Key Classes**
 - `CrewManager`: Maintains an internal mapping keyed by member identifier. Supports setting/updating role and a validated skill level (1–100), and retrieving stored member details.
 
+**Key Methods**
+- `CrewManager.assign_role_and_skill(member_id, role, skill_level)`: Creates/updates a member’s role assignment.
+- `CrewManager.get_role_and_skill(member_id)`: Retrieves the stored assignment (raises if missing).
+- `CrewManager.try_get_role_and_skill(member_id)`: Retrieves the stored assignment (returns `None` if missing).
+- `CrewManager.is_assigned(member_id)`: Checks if a member has an assignment.
+
 **Notes / Constraints**
 - Uses in-memory state only.
 - Does not depend on other modules at this stage; integration will connect member IDs to registrations later.
@@ -39,11 +49,18 @@ The Inventory module tracks the system’s in-memory assets and funds.
 
 **Key Classes**
 - `InventorySystem`: Core in-memory store that tracks:
-	- Cars (by name, with optional detail dictionaries)
-	- Spare parts (by name with integer quantities)
-	- Tools (by name with integer quantities)
-	- Cash balance (numeric)
+
+  - Cars (by name, with optional detail dictionaries)
+  - Spare parts (by name with integer quantities)
+  - Tools (by name with integer quantities)
+  - Cash balance (numeric)
 - `InventorySnapshot`: Immutable snapshot structure for capturing current inventory state.
+
+**Key Methods**
+- Cars: `add_car(...)`, `remove_car(...)`, `get_car(...)`, `list_cars()`
+- Parts/Tools: `add_spare_part(...)` / `remove_spare_part(...)`, `add_tool(...)` / `remove_tool(...)`
+- Cash: `add_cash(amount)`, `deduct_cash(amount)`, `cash_balance`
+- Snapshot: `snapshot()`
 
 **Notes / Constraints**
 - Uses in-memory state only.
@@ -62,6 +79,12 @@ The Race Management module defines races and records race entries (which driver 
 - `RaceEntry`: Data class representing a single entry into a race (race_name, driver_id, car_id).
 - `RaceManager`: Manages an in-memory registry of races and a per-race list of entries. Provides `create_race(name, difficulty, prize)` and `enter_race(race_name, driver_id, car_id)`.
 
+**Key Methods**
+- `RaceManager.create_race(name, difficulty, prize)`: Creates and stores a race definition.
+- `RaceManager.enter_race(race_name, driver_id, car_id)`: Records an entry using raw identifiers.
+- `RaceManager.list_races()`: Lists all defined races.
+- `RaceManager.list_entries(race_name=None)`: Lists entries for a race or across all races.
+
 **Notes / Constraints**
 - Crucially independent: does not import or validate against Inventory/Crew modules.
 - Stores driver/car as raw IDs (strings/ints) for later wiring.
@@ -79,6 +102,34 @@ The Results module records race outcomes and maintains driver rankings in memory
 - `DriverRanking`: Data class representing per-driver aggregate stats (wins, total prize money).
 - `ResultsSystem`: In-memory results store that records outcomes via `record_result(race_id, winner_id, prize_money)` and exposes ranking/history queries.
 
+**Key Methods**
+- `ResultsSystem.record_result(race_id, winner_id, prize_money)`: Stores an outcome and updates aggregates.
+- `ResultsSystem.history()`: Returns a read-only view of all recorded results.
+- `ResultsSystem.get_driver_ranking(driver_id)`: Returns wins and total prize for a driver.
+- `ResultsSystem.list_rankings(sort_by=...)`: Lists driver rankings (by wins or total prize).
+
 **Notes / Constraints**
 - Independent by design: does not import or validate against Race Management or Inventory.
 - Stores race/driver identifiers as raw IDs (strings/ints) for later wiring.
+
+## Module 6: Mission Planning (mission_planning.py)
+
+The Mission Planning module defines missions and checks whether the currently available crew roles satisfy the mission requirements.
+
+**Purpose**
+- Define mission configurations (reward and required roles).
+- Validate readiness to start a mission by comparing required roles to available roles.
+
+**Key Classes**
+- `Mission`: Data class representing a mission (name, reward, required_roles).
+- `MissionAttempt`: Data class representing the outcome of attempting a mission (can_start, missing_roles).
+- `MissionPlanner`: In-memory mission registry that supports adding/listing missions and `attempt_mission(mission_name, available_crew_roles)`.
+
+**Key Methods**
+- `MissionPlanner.add_mission(name, reward, required_roles)`: Defines and stores a mission.
+- `MissionPlanner.attempt_mission(mission_name, available_crew_roles)`: Checks if role requirements are satisfied.
+- `MissionPlanner.list_missions()`: Lists all available missions.
+
+**Notes / Constraints**
+- Independent by design: does not import Crew Management or Inventory.
+- Accepts available roles as plain strings to keep modules decoupled until integration.
