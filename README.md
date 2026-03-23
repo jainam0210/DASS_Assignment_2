@@ -5,6 +5,8 @@ Roll no: 2024101057
 
 Git repository: (https://github.com/jainam0210/DASS_Assignment_2)
 
+OneDrive Link: 
+
 ## Task 1 (Whitebox Testing / MoneyPoly)
 
 ### Run Task 1 code
@@ -18,6 +20,20 @@ From the repository root:
 From the repository root:
 
 - `pytest whitebox/tests/`
+
+## Task 2 (Integration Testing / Street Race Manager)
+
+### Run Task 2 code (Interactive CLI)
+
+From the repository root:
+
+- `python3 integration/code/main.py`
+
+### Run Task 2 tests
+
+From the repository root:
+
+- `pytest integration/tests/`
 
 ## Task 3 (QuickCart Blackbox Testing)
 
