@@ -154,3 +154,24 @@ The Sponsorships module (Custom Module 1) manages corporate sponsor contracts th
 **Notes / Constraints**
 - Independent by design: does not import Results or Inventory.
 - Returns a payout value only; integration decides how to apply it (e.g., add cash).
+
+## Module 8: Garage Upgrades (garage_upgrades.py)
+
+The Garage Upgrades module (Custom Module 2) provides a catalog of performance upgrades that can be purchased for cars using cash.
+
+**Purpose**
+- Define purchasable upgrades (cost and stat boosts).
+- Validate upgrade purchases against a provided `current_cash` value and return updated values for integration.
+
+**Key Classes**
+- `Upgrade`: Data class representing an upgrade (name, cost, stat_boost).
+- `PurchaseResult`: Data class representing a successful purchase result (remaining_cash, stat_boost).
+- `GarageSystem`: In-memory upgrade catalog and purchase validator.
+
+**Key Methods**
+- `GarageSystem.purchase_upgrade(car_id, upgrade_name, current_cash)`: Checks affordability and returns remaining cash + stat boost payload.
+- `GarageSystem.catalog`: Returns a copy of the current upgrade catalog.
+
+**Notes / Constraints**
+- Independent by design: does not import Inventory or Crew Management.
+- Takes `current_cash` as an argument and returns updated values; integration applies the cash deduction and stat changes.
