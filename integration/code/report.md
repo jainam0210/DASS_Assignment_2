@@ -1,11 +1,67 @@
 ## Module 1: Registration (registration.py)
 
-The Registration module registers new crew members and stores their name and role in an in-memory registry. It defines a `CrewMember` data class to represent each member, and a `RegistrationSystem` class that provides `register_member(name, role)` to validate inputs, prevent duplicate names, and persist registrations.
+The Registration module provides a minimal, in-memory way to register crew members for Street Race Manager.
+
+**Purpose**
+- Capture a crew member’s identity (name) and role.
+- Validate inputs and prevent duplicate registrations.
+
+**Key Classes**
+- `CrewMember`: Data class representing a single registered member.
+- `RegistrationSystem`: In-memory registry with `register_member(name, role)` for input validation, duplicate checks, and storing registrations.
+
+**Notes / Constraints**
+- Stores data in memory only (no file/database persistence).
+- Designed to be independent so it can be integrated later.
 
 ## Module 2: Crew Management (crew_management.py)
 
-The Crew Management module tracks role assignments and skill levels for crew members using an in-memory mapping keyed by member ID (name or identifier). It provides a `CrewManager` class to assign/update a member’s role and validated skill level (1–100) and retrieve the stored role/skill information.
+The Crew Management module manages crew attributes after registration (role assignments and skill levels) using in-memory data structures.
+
+**Purpose**
+- Track and update each crew member’s role and skill level.
+- Provide a single interface for role/skill edits and lookups.
+
+**Key Classes**
+- `CrewManager`: Maintains an internal mapping keyed by member identifier. Supports setting/updating role and a validated skill level (1–100), and retrieving stored member details.
+
+**Notes / Constraints**
+- Uses in-memory state only.
+- Does not depend on other modules at this stage; integration will connect member IDs to registrations later.
 
 ## Module 3: Inventory (inventory.py)
 
-The Inventory module maintains the system’s in-memory state for assets and funds. It defines an `InventorySystem` class that tracks cars (by name with optional detail dictionaries), spare parts and tools (by name with integer quantities), and a numeric cash balance. The module provides basic add/remove operations for cars, parts, and tools, along with methods to add/deduct cash and capture a snapshot of the current inventory state.
+The Inventory module tracks the system’s in-memory assets and funds.
+
+**Purpose**
+- Maintain a current view of cars, spare parts, tools, and cash balance.
+- Provide basic add/remove operations and safe updates to cash and quantities.
+
+**Key Classes**
+- `InventorySystem`: Core in-memory store that tracks:
+	- Cars (by name, with optional detail dictionaries)
+	- Spare parts (by name with integer quantities)
+	- Tools (by name with integer quantities)
+	- Cash balance (numeric)
+- `InventorySnapshot`: Immutable snapshot structure for capturing current inventory state.
+
+**Notes / Constraints**
+- Uses in-memory state only.
+- Designed to stay independent of other modules until integration.
+
+## Module 4: Race Management (race_management.py)
+
+The Race Management module defines races and records race entries (which driver and which car entered) without depending on other systems.
+
+**Purpose**
+- Define race configurations (difficulty and prize).
+- Record race entries using only identifiers (driver_id, car_id) to be resolved during integration.
+
+**Key Classes**
+- `Race`: Data class describing a race (name, difficulty level, prize money).
+- `RaceEntry`: Data class representing a single entry into a race (race_name, driver_id, car_id).
+- `RaceManager`: Manages an in-memory registry of races and a per-race list of entries. Provides `create_race(name, difficulty, prize)` and `enter_race(race_name, driver_id, car_id)`.
+
+**Notes / Constraints**
+- Crucially independent: does not import or validate against Inventory/Crew modules.
+- Stores driver/car as raw IDs (strings/ints) for later wiring.
