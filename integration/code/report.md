@@ -175,3 +175,22 @@ The Garage Upgrades module (Custom Module 2) provides a catalog of performance u
 **Notes / Constraints**
 - Independent by design: does not import Inventory or Crew Management.
 - Takes `current_cash` as an argument and returns updated values; integration applies the cash deduction and stat changes.
+
+## Integration: Main Workflow (main.py)
+
+The Main integration script connects all standalone modules and runs a simulated end-to-end workflow that enforces the required business rules.
+
+**Purpose**
+- Initialize instances of all system classes and coordinate data flow between modules.
+- Demonstrate a valid scenario that exercises registration, crew management, racing, results/cash updates, missions, sponsorship payouts, and garage upgrades.
+
+**Key Functions**
+- `demo_workflow()`: Runs a deterministic scenario and enforces business rules such as:
+  - Registration required before role assignment.
+  - Only drivers can enter races.
+  - Race results and sponsorship payouts increase Inventory cash.
+  - Missions require roles to be available (including repair missions gated by mechanic availability).
+  - Garage upgrades require sufficient cash, deduct cash, and apply returned stat boosts to a car.
+
+**Notes / Constraints**
+- Keeps standalone modules decoupled; integration performs cross-module validation and state updates.
