@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from integration_helpers import record_win_and_apply_prize
+from integration.tests.integration_helpers import record_win_and_apply_prize
 
 
 @pytest.mark.parametrize("prize", [50, 100, 250, 500, 750, 1200])

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from integration_helpers import available_roles, enter_race_checked
+from integration.tests.integration_helpers import available_roles, enter_race_checked
 
 
 def test_01_register_assign_driver_and_enter_race_success(registration, crew, races):

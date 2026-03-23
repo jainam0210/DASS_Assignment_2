@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from integration_helpers import assign_role_checked, enter_race_checked
+from integration.tests.integration_helpers import assign_role_checked, enter_race_checked
 
 
 @pytest.mark.parametrize("role_variant", ["driver", "Driver", " DRIVER "])

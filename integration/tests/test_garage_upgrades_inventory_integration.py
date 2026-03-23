@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from integration_helpers import add_basic_car, purchase_upgrade_and_apply
+from integration.tests.integration_helpers import add_basic_car, purchase_upgrade_and_apply
 
 
 @pytest.mark.parametrize("upgrade_name", ["ECU Tune", "Performance Tires", "Turbo Kit", "Lightweight Body"])

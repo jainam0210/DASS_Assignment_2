@@ -8,14 +8,14 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, List, Mapping, Sequence
 
-from crew_management import CrewManager
-from garage_upgrades import GarageSystem
-from inventory import InventorySystem
-from mission_planning import MissionPlanner
-from race_management import RaceManager
-from registration import RegistrationSystem
-from results import ResultsSystem
-from sponsorships import SponsorshipManager
+from integration.code.crew_management import CrewManager
+from integration.code.garage_upgrades import GarageSystem
+from integration.code.inventory import InventorySystem
+from integration.code.mission_planning import MissionPlanner
+from integration.code.race_management import RaceManager
+from integration.code.registration import RegistrationSystem
+from integration.code.results import ResultsSystem
+from integration.code.sponsorships import SponsorshipManager
 
 
 def normalize_role(role: str) -> str:

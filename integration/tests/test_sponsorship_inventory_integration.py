@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from integration_helpers import record_sponsor_win_and_apply_payout
+from integration.tests.integration_helpers import record_sponsor_win_and_apply_payout
 
 
 @pytest.mark.parametrize("target_wins", [1, 2, 3, 4, 5])

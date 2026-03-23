@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from integration_helpers import assign_role_checked, attempt_mission_with_current_roles
+from integration.tests.integration_helpers import assign_role_checked, attempt_mission_with_current_roles
 
 
 @pytest.mark.parametrize(

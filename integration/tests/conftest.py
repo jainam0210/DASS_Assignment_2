@@ -4,28 +4,22 @@ These fixtures are intentionally at the *integration* level:
 - they provide system instances (Registration, Crew, Inventory, etc.)
 - they do not enforce cross-module business rules (tests/helpers do)
 
-The standalone modules live in integration/code/ and are added to sys.path here.
+The standalone modules live in integration/code/ and are imported via the
+`integration.code.*` package path.
 """
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import pytest
 
-CODE_DIR = Path(__file__).resolve().parents[1] / "code"
-if str(CODE_DIR) not in sys.path:
-    sys.path.insert(0, str(CODE_DIR))
-
-from crew_management import CrewManager  # noqa: E402
-from garage_upgrades import GarageSystem  # noqa: E402
-from inventory import InventorySystem  # noqa: E402
-from mission_planning import MissionPlanner  # noqa: E402
-from race_management import RaceManager  # noqa: E402
-from registration import RegistrationSystem  # noqa: E402
-from results import ResultsSystem  # noqa: E402
-from sponsorships import SponsorshipManager  # noqa: E402
+from integration.code.crew_management import CrewManager
+from integration.code.garage_upgrades import GarageSystem
+from integration.code.inventory import InventorySystem
+from integration.code.mission_planning import MissionPlanner
+from integration.code.race_management import RaceManager
+from integration.code.registration import RegistrationSystem
+from integration.code.results import ResultsSystem
+from integration.code.sponsorships import SponsorshipManager
 
 
 @pytest.fixture()

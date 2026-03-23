@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from integration_helpers import (
+from integration.tests.integration_helpers import (
     add_basic_car,
     assign_role_checked,
     enter_race_checked,
